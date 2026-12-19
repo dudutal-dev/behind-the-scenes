@@ -1,180 +1,329 @@
-// 3D prototype: the kitchen, a real fridge with food, and the two characters, rendered with three.js (PBR, soft shadows, reflections).
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// איך עובד מקרר — תלת-ממד. המטבח, צלילה לתוך המקרר (הדמויות קטנות בין המוצרים), המדחס והסליל מאחור, והחזרה למטבח.
+import { THREE, K, setup, lights, M, MP, glow, box, add, group, shadows, lathe, TEX, makeGuy, makeCube, animate, makePortal, portalUpdate, cam, shoot, bodyPts, begin, go, camera, scene, pin } from './kit3d/kit3d.js';
+const { clamp, lerp, seg, eo, eio, ei, hash, TAU } = K;
 
-const W = 1080, H = 1920;
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3'), antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e2d6');
-const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
-const camera = new THREE.PerspectiveCamera(30, W / H, .05, 60);
+setup({ bg: '#e6ddd0' });
+const LT = lights({ area: 3 });
+await begin();
+const { AT, PT } = K;
 
 // ───────── materials ─────────
-const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: 0, ...o });
-const glossyWhite = M('#f4f6f8', { roughness: .22 }), fridgeInner = M('#f7fbfd', { roughness: .35 }), steel = M('#c9ced4', { metalness: .9, roughness: .28 });
-const glass = new THREE.MeshPhysicalMaterial({ color: '#dff2fb', roughness: .05, transmission: 0, transparent: true, opacity: .35, metalness: 0, clearcoat: 1 });
-const shadowAll = o => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
-const add = (parent, geo, mat, x = 0, y = 0, z = 0, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(...r); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
-const box = (w, h, d, r = .01, s = 3) => new RoundedBoxGeometry(w, h, d, s, r);
+const glossyWhite = MP('#f3f5f7', { roughness: .2, clearcoat: .6 }), inner = M('#f6fafc', { roughness: .35 }), steel = M('#c9ced4', { metalness: .9, roughness: .28 });
+const glass = MP('#dff2fb', { roughness: .05, transparent: true, opacity: .3, clearcoat: 1 });
+const copper = c => M('#c27a4c', { metalness: .85, roughness: .32, emissive: c, emissiveIntensity: 0 });
+const L = (bg, fg, text, w, h, extra, size) => TEX.label(bg, fg, text, w, h, extra, size);
 
-// canvas textures (wood floor, tiles, labels)
-function canvasTex(w, h, draw, repeat = [1, 1]) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; return t; }
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const woodTex = canvasTex(1024, 1024, (g, w, h) => {
-  for (let i = 0; i < 8; i++) { const y = i * h / 8; const base = [150 + rnd() * 30, 100 + rnd() * 22, 62 + rnd() * 16];
-    g.fillStyle = `rgb(${base.map(Math.round)})`; g.fillRect(0, y, w, h / 8);
-    for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(70,40,20,${.05 + rnd() * .08})`; g.lineWidth = 1 + rnd() * 2; g.beginPath(); const yy = y + rnd() * h / 8; g.moveTo(0, yy); for (let x = 0; x <= w; x += 64) g.lineTo(x, yy + Math.sin(x * .01 + k) * 3); g.stroke(); }
-    g.fillStyle = 'rgba(40,22,10,.55)'; g.fillRect(0, y, w, 3); const off = rnd() * w; g.fillRect(off, y, 3, h / 8); }
-}, [3, 3]);
-const tileTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#d9d4ca'; g.fillRect(0, 0, w, h); const n = 4, s = w / n;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = 238 + rnd() * 10; g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(i * s + 4, j * s + 4, s - 8, s - 8); } }, [6, 2]);
-const label = (bg, fg, text, w = 256, h = 256, extra) => canvasTex(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); if (extra) extra(g, w, h);
-  g.fillStyle = fg; g.font = `800 ${Math.round(h * .22)}px Heebo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(text, w / 2, h * .5); });
-
-// ───────── kitchen ─────────
-const room = new THREE.Group(); scene.add(room);
-const floor = add(room, new THREE.PlaneGeometry(14, 10), M('#ffffff', { map: woodTex, roughness: .45 }), 0, 0, 0, [-Math.PI / 2, 0, 0]);
-add(room, new THREE.PlaneGeometry(14, 5), M('#ece5d8', { roughness: .9 }), 0, 2.5, -1.2);
-add(room, new THREE.PlaneGeometry(6, 1.0), M('#ffffff', { map: tileTex, roughness: .18 }), -1.6, 1.42, -1.19);
-add(room, box(14, .12, .03, .01), M('#f4f1ea'), 0, .06, -1.18);                                  // skirting
-// cabinets + worktop
-const cab = new THREE.Group(); room.add(cab); cab.position.set(-2.0, 0, -.88);
-for (let i = 0; i < 4; i++) { const x = -1.2 + i * .62;
-  add(cab, box(.6, .78, .6, .02), M('#5f7f6f', { roughness: .5 }), x, .47, 0);
-  add(cab, box(.52, .66, .02, .01), M('#6c8d7c', { roughness: .45 }), x, .48, .305);
-  add(cab, new THREE.CylinderGeometry(.012, .012, .16, 12), steel, x + .18, .7, .33, [0, 0, 0]); }
-add(cab, box(2.6, .04, .66, .006), M('#d9d3c8', { roughness: .25 }), -.27, .88, .02);
-add(cab, box(2.5, .08, .55, .01), M('#2a2421'), -.27, .04, -.02);
-// kettle and fruit bowl on the worktop
-const kettle = new THREE.Group(); cab.add(kettle); kettle.position.set(-.9, .9, .05);
-add(kettle, new THREE.CylinderGeometry(.08, .1, .22, 32), steel, 0, .11, 0); add(kettle, new THREE.CylinderGeometry(.03, .03, .02, 16), M('#222'), 0, .23, 0);
-add(kettle, new THREE.TorusGeometry(.07, .012, 8, 24, Math.PI), M('#222'), -.02, .2, 0, [0, Math.PI / 2, 0]);
-
-// ───────── the fridge ─────────
-const F = new THREE.Group(); scene.add(F); F.position.set(.32, 0, -.75);
+// ───────── a fridge, buildable at any scale ─────────
 const FW = .7, FH = 1.8, FD = .68;
-// cabinet shell (open at the front of the fridge compartment)
-add(F, box(FW, .08, FD, .02), glossyWhite, 0, .04 + .06, 0);                       // bottom
-add(F, box(.04, FH - .08, FD, .015), glossyWhite, -FW / 2 + .02, FH / 2 + .04, 0);  // sides
-add(F, box(.04, FH - .08, FD, .015), glossyWhite, FW / 2 - .02, FH / 2 + .04, 0);
-add(F, box(FW, .05, FD, .02), glossyWhite, 0, FH - .01, 0);                         // top
-add(F, box(FW, FH - .1, .03, .01), fridgeInner, 0, FH / 2, -FD / 2 + .015);         // back
-add(F, box(FW, .06, .06, .01), M('#2f3337', { roughness: .6 }), 0, .03, FD / 2 - .05); // kick grille
-// freezer door (closed) on top
-const fz = add(F, box(FW + .01, .5, .05, .02), glossyWhite, 0, FH - .27, FD / 2 + .02);
-add(F, box(.03, .26, .03, .012), steel, -FW / 2 + .08, FH - .3, FD / 2 + .065);
-add(F, box(FW - .04, .03, FD - .06, .01), fridgeInner, 0, FH - .53, 0);            // divider
-// interior light
-const lamp = new THREE.PointLight('#fff3d6', 1.6, 1.4, 2); lamp.position.set(0, FH - .62, .1); F.add(lamp);
-add(F, box(.18, .02, .04, .008), new THREE.MeshStandardMaterial({ color: '#fff6dc', emissive: '#fff1c8', emissiveIntensity: 2 }), 0, FH - .565, .05);
-// glass shelves
-for (const y of [1.0, .72, .46]) { add(F, box(FW - .08, .012, FD - .08, .004), glass, 0, y, .0); add(F, box(FW - .08, .018, .012, .004), M('#b8c4cc', { roughness: .3 }), 0, y, FD / 2 - .05); }
-// crisper drawers
-for (const x of [-.16, .16]) { add(F, box(.3, .22, FD - .1, .015), new THREE.MeshPhysicalMaterial({ color: '#e6f4fa', transparent: true, opacity: .55, roughness: .15 }), x, .3, 0); add(F, box(.12, .025, .02, .008), steel, x, .38, FD / 2 - .04); }
-
-// food: milk carton, jam jar, yoghurts, cheese, eggs, apples, wine bottle, juice, lettuce, carrots
-function carton(x, y, z) { const g = new THREE.Group(); F.add(g); g.position.set(x, y, z);
-  const tex = label('#fbfbf6', '#2468c4', 'חלב', 256, 512, (c, w, h) => { c.fillStyle = '#2f78d6'; c.fillRect(0, h * .62, w, h * .2); c.fillStyle = '#fff'; c.font = '800 70px Heebo'; c.textAlign = 'center'; c.fillText('3%', w / 2, h * .74); });
-  add(g, new THREE.BoxGeometry(.09, .2, .09), M('#ffffff', { map: tex, roughness: .6 }), 0, .1, 0);
-  const roof = new THREE.CylinderGeometry(.0, .066, .05, 4, 1); add(g, roof, M('#f2f2ee'), 0, .225, 0, [0, Math.PI / 4, 0]); add(g, new THREE.BoxGeometry(.09, .025, .006), M('#f2f2ee'), 0, .26, 0); return g; }
-function jar(x, y, z, col = '#b8222a') { const g = new THREE.Group(); F.add(g); g.position.set(x, y, z);
-  add(g, new THREE.CylinderGeometry(.045, .045, .1, 32), new THREE.MeshPhysicalMaterial({ color: col, roughness: .1, clearcoat: 1, transparent: true, opacity: .92 }), 0, .05, 0);
-  add(g, new THREE.CylinderGeometry(.048, .048, .025, 32), M('#d23b2c', { roughness: .35 }), 0, .112, 0);
-  add(g, new THREE.CylinderGeometry(.046, .046, .04, 32, 1, true), M('#fff', { map: label('#f7efe0', '#7a1a1a', 'ריבה', 256, 128) }), 0, .05, 0); return g; }
-function yoghurt(x, y, z, col) { const g = new THREE.Group(); F.add(g); g.position.set(x, y, z);
-  add(g, new THREE.CylinderGeometry(.035, .028, .075, 24), M('#ffffff', { roughness: .4 }), 0, .037, 0);
-  add(g, new THREE.CylinderGeometry(.03, .03, .03, 24, 1, true), M(col), 0, .04, 0);
-  add(g, new THREE.CylinderGeometry(.037, .037, .004, 24), M('#c9ccd1', { metalness: .9, roughness: .3 }), 0, .077, 0); return g; }
-function bottle(parent, x, y, z, liquid, h = .26, r = .035, capCol = '#2a62c9', glassy = true) { const g = new THREE.Group(); parent.add(g); g.position.set(x, y, z);
-  const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20, yy = u * h; let rr = r; if (u > .62) rr = r * (1 - (u - .62) / .38 * .62); if (u > .92) rr = r * .36; pts.push(new THREE.Vector2(rr, yy)); }
-  add(g, new THREE.LatheGeometry(pts, 32), new THREE.MeshPhysicalMaterial({ color: liquid, roughness: .08, clearcoat: 1, transparent: glassy, opacity: glassy ? .85 : 1 }), 0, 0, 0);
+function fridge(parent, { s = 1, door = true, pipes = false, lampI = 1.6 } = {}) {
+  const F = group(parent); F.scale.setScalar(s);
+  add(F, box(FW, .08, FD, .02), glossyWhite, 0, .1, 0);
+  add(F, box(.04, FH - .08, FD, .015), glossyWhite, -FW / 2 + .02, FH / 2 + .04, 0);
+  add(F, box(.04, FH - .08, FD, .015), glossyWhite, FW / 2 - .02, FH / 2 + .04, 0);
+  add(F, box(FW, .05, FD, .02), glossyWhite, 0, FH - .01, 0);
+  add(F, box(FW, FH - .1, .03, .01), inner, 0, FH / 2, -FD / 2 + .015);
+  add(F, box(FW, .06, .06, .01), M('#2f3337', { roughness: .6 }), 0, .03, FD / 2 - .05);
+  for (const sx of [-1, 1]) add(F, new THREE.CylinderGeometry(.018, .022, .03, 16), M('#222'), sx * .28, .015, FD / 2 - .08);
+  // freezer: closed door on top, divider below it
+  add(F, box(FW + .01, .5, .05, .02), glossyWhite, 0, FH - .27, FD / 2 + .02);
+  add(F, box(.03, .26, .03, .012), steel, -FW / 2 + .08, FH - .3, FD / 2 + .065);
+  add(F, box(FW - .04, .03, FD - .06, .01), inner, 0, FH - .53, 0);
+  const lamp = new THREE.PointLight('#fff3d6', lampI * s * s, 1.4 * s, 2); lamp.position.set(0, FH - .62, .1); F.add(lamp);
+  add(F, box(.18, .02, .04, .008), glow('#fff1c8', 2), 0, FH - .565, .05);
+  for (const y of [1.0, .72, .46]) { add(F, box(FW - .08, .012, FD - .08, .004), glass, 0, y, 0); add(F, box(FW - .08, .018, .012, .004), M('#b8c4cc', { roughness: .3 }), 0, y, FD / 2 - .05); }
+  for (const x of [-.16, .16]) { add(F, box(.3, .22, FD - .1, .015), MP('#e6f4fa', { transparent: true, opacity: .55, roughness: .15 }), x, .3, 0); add(F, box(.12, .025, .02, .008), steel, x, .38, FD / 2 - .04); }
+  const food = foodIn(F);
+  let doorPivot = null;
+  if (door) {
+    doorPivot = group(F, FW / 2, 0, FD / 2); const d = group(doorPivot, -FW / 2, 0, 0);
+    add(d, box(FW, 1.22, .06, .02), glossyWhite, 0, .7, .03);
+    add(d, box(FW - .05, 1.16, .012, .01), M('#8a939b', { roughness: .7 }), 0, .7, -.002);
+    add(d, box(FW - .1, 1.1, .01, .01), inner, 0, .7, -.008);
+    for (const [y, kind] of [[1.0, 'egg'], [.7, 'b1'], [.4, 'b2']]) {
+      add(d, box(FW - .12, .09, .1, .01), MP('#e8f5fb', { transparent: true, opacity: .6, roughness: .1 }), 0, y, -.06);
+      if (kind === 'egg') { for (let k = 0; k < 5; k++) add(d, new THREE.SphereGeometry(.02, 16, 12), M('#f1e4cc', { roughness: .65 }), -.2 + k * .1, y + .06, -.06, [0, 0, 0], [1, 1.3, 1]); }
+      else { bottle(d, -.12, y - .04, -.06, kind === 'b1' ? '#f6a31c' : '#9fd6f2', .24, .032, '#2a62c9'); bottle(d, .1, y - .04, -.06, kind === 'b1' ? '#ffffff' : '#3e8f4a', .24, .032, '#d23b2c', kind === 'b2'); }
+    }
+    add(d, box(.03, .5, .03, .012), steel, -FW / 2 + .06, .9, .075);
+  }
+  const P = pipes ? pipesOn(F) : null;
+  shadows(F);
+  if (P) P.beads.castShadow = false;
+  return { F, doorPivot, lamp, food, P, s };
+}
+function bottle(parent, x, y, z, liquid, h = .26, r = .035, capCol = '#2a62c9', glassy = true) { const g = group(parent, x, y, z);
+  const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20; let rr = r; if (u > .62) rr = r * (1 - (u - .62) / .38 * .62); if (u > .92) rr = r * .36; pts.push([rr, u * h]); }
+  add(g, lathe(pts, 32), MP(liquid, { roughness: .08, clearcoat: 1, transparent: glassy, opacity: glassy ? .85 : 1 }));
   add(g, new THREE.CylinderGeometry(r * .4, r * .4, .02, 16), M(capCol, { roughness: .4 }), 0, h + .008, 0);
   add(g, new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * .28, 32, 1, true), M('#ffffff', { roughness: .5 }), 0, h * .3, 0); return g; }
-function apple(x, y, z, col) { const g = new THREE.Group(); F.add(g); g.position.set(x, y, z);
-  const s = add(g, new THREE.SphereGeometry(.04, 32, 24), new THREE.MeshPhysicalMaterial({ color: col, roughness: .3, clearcoat: .6 }), 0, .036, 0); s.scale.set(1, .9, 1);
-  add(g, new THREE.CylinderGeometry(.003, .004, .025, 8), M('#5a3a1f'), .002, .08, 0, [0, 0, .2]);
-  const leaf = add(g, new THREE.SphereGeometry(.014, 12, 8), M('#4f9a35'), .015, .082, 0); leaf.scale.set(1.4, .3, .7); return g; }
-carton(-.2, 1.006, .02); jar(-.06, 1.006, .03); yoghurt(.08, 1.006, .08, '#e2457a'); yoghurt(.17, 1.006, .06, '#f2b134');
-// cheese wedge
-{ const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(.16, 0), new THREE.Vector2(0, .08)]); const geo = new THREE.ExtrudeGeometry(sh, { depth: .09, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 2 });
-  add(F, geo, M('#f3c23a', { roughness: .55 }), -.26, .726, .0); }
-// egg tray
-{ const g = new THREE.Group(); F.add(g); g.position.set(.06, .726, .05); add(g, box(.2, .025, .1, .006), M('#e3d7bd', { roughness: .9 }), 0, .012, 0);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const e = add(g, new THREE.SphereGeometry(.02, 20, 16), M('#f1e4cc', { roughness: .65 }), -.075 + i * .05, .04, -.025 + j * .05); e.scale.set(1, 1.3, 1); } }
-apple(-.24, .466, .06, '#c7262a'); apple(-.16, .466, .09, '#d7362b'); apple(-.2, .5, .02, '#7cb63a');
-{ const wb = bottle(F, .05, .5, .02, '#5a1027', .3, .035, '#3a0a18', false); wb.rotation.z = Math.PI / 2; wb.position.set(.2, .505, .03); }
-// lettuce and carrots in the crispers
-{ const g = new THREE.Group(); F.add(g); g.position.set(-.16, .22, .05); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const l = add(g, new THREE.SphereGeometry(.05, 16, 12), M(i % 2 ? '#6fbf4a' : '#5aa83b', { roughness: .6 }), Math.cos(a) * .04, .06 + (i % 3) * .01, Math.sin(a) * .04); l.scale.set(1, .7, 1); } }
-for (let i = 0; i < 4; i++) { const c = add(F, new THREE.ConeGeometry(.016, .17, 16), M('#ee7d1f', { roughness: .5 }), .1 + i * .045, .3, .05 - i * .01, [0, 0, Math.PI - .25 + i * .1]); add(F, new THREE.ConeGeometry(.012, .06, 8), M('#4e9b2f'), .1 + i * .045 - Math.sin(-.25 + i * .1) * .11, .4, .05 - i * .01); }
-
-// the open door: hinge on the right, swung toward the camera, with door bins and bottles
-const doorPivot = new THREE.Group(); F.add(doorPivot); doorPivot.position.set(FW / 2, 0, FD / 2); doorPivot.rotation.y = -2.15;
-const door = new THREE.Group(); doorPivot.add(door); door.position.set(-FW / 2, 0, 0);
-add(door, box(FW, 1.22, .06, .02), glossyWhite, 0, .7, .03);
-add(door, box(FW - .05, 1.16, .012, .01), M('#8a939b', { roughness: .7 }), 0, .7, -.002);   // gasket
-add(door, box(FW - .1, 1.1, .01, .01), fridgeInner, 0, .7, -.008);
-for (const [y, items] of [[1.0, [['#f1e4cc', 'egg']]], [.7, [['#f6a31c'], ['#ffffff']]], [.4, [['#9fd6f2'], ['#3e8f4a']]]]) {
-  add(door, box(FW - .12, .09, .1, .01), new THREE.MeshPhysicalMaterial({ color: '#e8f5fb', transparent: true, opacity: .6, roughness: .1 }), 0, y, -.06);
-  items.forEach(([col, kind], i) => { if (kind === 'egg') { for (let k = 0; k < 5; k++) { const e = add(door, new THREE.SphereGeometry(.02, 16, 12), M(col, { roughness: .65 }), -.2 + k * .1, y + .06, -.06); e.scale.set(1, 1.3, 1); } return; }
-    bottle(door, -.12 + i * .2, y - .04, -.06, col, .24, .032, i ? '#d23b2c' : '#2a62c9'); });
+function foodIn(F) {
+  const at = {};
+  { const g = group(F, -.2, 1.006, .02);   // milk carton
+    const tex = L('#fbfbf6', '#2468c4', 'חלב', 256, 512, (c, w, h) => { c.fillStyle = '#2f78d6'; c.fillRect(0, h * .62, w, h * .2); c.fillStyle = '#fff'; c.font = '800 70px Heebo'; c.textAlign = 'center'; c.fillText('3%', w / 2, h * .76);
+      c.fillStyle = '#7fb4ea'; c.beginPath(); c.arc(w * .5, h * .25, 40, 0, TAU); c.fill(); }, .2);
+    add(g, new THREE.BoxGeometry(.09, .2, .09), M('#ffffff', { map: tex, roughness: .6 }), 0, .1, 0);
+    add(g, new THREE.CylinderGeometry(0, .066, .05, 4, 1), M('#f2f2ee', { roughness: .6 }), 0, .225, 0, [0, Math.PI / 4, 0]);
+    add(g, new THREE.BoxGeometry(.09, .025, .006), M('#f2f2ee'), 0, .26, 0); add(g, new THREE.CylinderGeometry(.012, .012, .015, 16), M('#2f78d6'), .02, .24, .02, [.5, 0, 0]); at.milk = [-.2, 1.12, .02]; }
+  { const g = group(F, -.06, 1.006, .03);  // jam jar
+    add(g, new THREE.CylinderGeometry(.045, .045, .1, 32), MP('#8e1620', { roughness: .1, clearcoat: 1, transparent: true, opacity: .93 }), 0, .05, 0);
+    add(g, new THREE.CylinderGeometry(.048, .048, .025, 32), M('#d23b2c', { roughness: .35 }), 0, .112, 0);
+    add(g, new THREE.CylinderGeometry(.0462, .0462, .045, 32, 1, true), M('#fff', { map: L('#f7efe0', '#7a1a1a', 'ריבה', 256, 128, null, .4) }), 0, .05, 0); at.jam = [-.06, 1.07, .03]; }
+  for (const [x, z, col, n] of [[.1, .08, '#e2457a', 'תות'], [.19, .05, '#f2b134', 'וניל']]) { const g = group(F, x, 1.006, z);
+    add(g, new THREE.CylinderGeometry(.035, .028, .075, 24), M('#ffffff', { map: L('#ffffff', col, n, 256, 128, (c, w, h) => { c.fillStyle = col; c.fillRect(0, h * .75, w, h * .25); }, .35), roughness: .4 }), 0, .037, 0);
+    add(g, new THREE.CylinderGeometry(.037, .037, .004, 24), M('#c9ccd1', { metalness: .9, roughness: .3 }), 0, .077, 0); }
+  at.yog = [.14, 1.05, .07];
+  { const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(.16, 0), new THREE.Vector2(0, .08)]);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: .09, bevelEnabled: true, bevelSize: .004, bevelThickness: .004, bevelSegments: 2 });
+    add(F, geo, M('#f3c23a', { roughness: .55, bumpMap: TEX.noise([1, 1], 50), bumpScale: 2 }), -.26, .726, -.05);
+    for (let i = 0; i < 4; i++) add(F, new THREE.SphereGeometry(.008 + hash(i) * .006, 10, 8), M('#e0a924'), -.24 + i * .03, .74 + hash(i + 3) * .02, .045); }
+  { const g = group(F, .08, .726, .05); add(g, box(.2, .025, .1, .006), M('#e3d7bd', { roughness: .9 }), 0, .012, 0);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) add(g, new THREE.SphereGeometry(.02, 20, 16), M(j ? '#f1e4cc' : '#e9d2b0', { roughness: .65 }), -.075 + i * .05, .04, -.025 + j * .05, [0, 0, 0], [1, 1.3, 1]); }
+  for (const [x, z, col] of [[-.24, .06, '#c7262a'], [-.15, .1, '#d7362b'], [-.19, -.01, '#7cb63a']]) { const g = group(F, x, .466, z);
+    add(g, new THREE.SphereGeometry(.04, 32, 24), MP(col, { roughness: .3, clearcoat: .6 }), 0, .036, 0, [0, 0, 0], [1, .9, 1]);
+    add(g, new THREE.CylinderGeometry(.003, .004, .025, 8), M('#5a3a1f'), .002, .08, 0, [0, 0, .2]); }
+  { const wb = bottle(F, 0, 0, 0, '#3a0a18', .3, .035, '#3a0a18', false); wb.rotation.z = Math.PI / 2; wb.position.set(.24, .505, .02); }
+  { const g = group(F, -.16, .22, .05); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; add(g, new THREE.SphereGeometry(.05, 16, 12), M(i % 2 ? '#6fbf4a' : '#5aa83b', { roughness: .6 }), Math.cos(a) * .04, .06 + (i % 3) * .012, Math.sin(a) * .04, [0, 0, 0], [1, .7, 1]); } }
+  for (let i = 0; i < 4; i++) add(F, new THREE.ConeGeometry(.016, .17, 16), M('#ee7d1f', { roughness: .5 }), .1 + i * .045, .3, .05 - i * .01, [0, 0, Math.PI - .25 + i * .1]);
+  return at;
 }
-add(door, box(.03, .5, .03, .012), steel, FW / 2 - .06, .9, .075);   // handle on the outside face
 
-// ───────── characters ─────────
-function makeCube() { const g = new THREE.Group();
-  const body = M('#ef8a7c', { roughness: .4 });
-  add(g, box(.5, .46, .46, .09, 5), body, 0, .37, 0);
-  add(g, box(.56, .08, .52, .04, 4), M('#f7c3b8', { roughness: .45 }), 0, .64, 0);       // lid
-  for (const sx of [-1, 1]) { add(g, new THREE.CapsuleGeometry(.035, .1, 6, 12), body, sx * .12, .08, 0);                 // legs
-    add(g, new THREE.CapsuleGeometry(.03, .16, 6, 12), body, sx * .3, .36, .05, [0, 0, sx * .7]);                           // arms
-    const ew = add(g, new THREE.SphereGeometry(.07, 24, 18), M('#ffffff', { roughness: .2 }), sx * .11, .42, .225); ew.scale.set(1, .9, .4);
-    add(g, new THREE.SphereGeometry(.025, 16, 12), M('#1b1422', { roughness: .2 }), sx * .11 + .015, .41, .255);
-    const lid = add(g, new THREE.SphereGeometry(.072, 24, 18, 0, Math.PI * 2, 0, Math.PI / 2.4), M('#e47b6d', { roughness: .4 }), sx * .11, .42, .226); lid.scale.set(1, .9, .42); lid.rotation.x = -.15; }
-  add(g, box(.08, .012, .01, .004), M('#3a1420'), 0, .3, .232);
-  return shadowAll(g); }
-function makeGuy() { const g = new THREE.Group();
-  const skin = M('#e7b08a', { roughness: .55 }), sweater = M('#c98d22', { roughness: .85 }), pants = M('#6b7446', { roughness: .8 }), hair = M('#3b2417', { roughness: .7 });
-  for (const sx of [-1, 1]) { add(g, new THREE.CapsuleGeometry(.07, .5, 8, 16), pants, sx * .09, .36, 0);
-    add(g, box(.12, .07, .22, .03), M('#5a3a26', { roughness: .5 }), sx * .09, .035, .04); }
-  { const tr = add(g, new THREE.CapsuleGeometry(.17, .34, 10, 24), sweater, 0, .9, 0); tr.scale.set(1, 1, .8); }                                    // torso
-  for (let i = 0; i < 7; i++) add(g, new THREE.CylinderGeometry(.006, .006, .3, 6), M('#b9831f', { roughness: .9 }), -.12 + i * .04, .9, .14);  // ribbing
-  add(g, new THREE.CylinderGeometry(.07, .08, .08, 16), skin, 0, 1.2, 0);                                    // neck
-  add(g, new THREE.CapsuleGeometry(.055, .38, 8, 16), sweater, .25, .98, 0, [0, 0, .25]);                    // left arm
-  add(g, new THREE.SphereGeometry(.06, 16, 12), skin, .31, .74, 0);
-  const up = new THREE.Group(); g.add(up); up.position.set(-.22, 1.1, 0); up.rotation.z = .45;              // waving arm
-  add(up, new THREE.CapsuleGeometry(.055, .38, 8, 16), sweater, 0, .2, 0); add(up, new THREE.SphereGeometry(.065, 16, 12), skin, 0, .45, 0);
-  const head = new THREE.Group(); g.add(head); head.position.set(0, 1.48, 0);
-  const hd = add(head, new THREE.SphereGeometry(.24, 40, 32), skin, 0, 0, 0); hd.scale.set(1, 1.05, .95);
-  for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, b = rnd() * 1.3; const r = .25; add(head, new THREE.SphereGeometry(.075 + rnd() * .03, 16, 12), hair, Math.cos(a) * Math.sin(b) * r, Math.cos(b) * r * .95 + .04, Math.sin(a) * Math.sin(b) * r * .9 - .03); }
-  for (const sx of [-1, 1]) { const e = add(head, new THREE.SphereGeometry(.055, 24, 18), M('#ffffff', { roughness: .2 }), sx * .09, .0, .2); e.scale.set(1, 1, .5);
-    add(head, new THREE.SphereGeometry(.02, 12, 10), M('#1b1422'), sx * .09 + .01, .0, .228);
-    add(head, new THREE.TorusGeometry(.068, .011, 12, 32), M('#3a2a20', { roughness: .3, metalness: .2 }), sx * .09, .0, .225); }
-  add(head, new THREE.CylinderGeometry(.008, .008, .05, 8), M('#3a2a20'), 0, .01, .232, [0, 0, Math.PI / 2]);
-  add(head, new THREE.SphereGeometry(.03, 16, 12), M('#dc9e78'), 0, -.07, .235);
-  const mouth = add(head, new THREE.TorusGeometry(.05, .01, 8, 24, Math.PI), M('#6a2232'), 0, -.12, .215, [0, 0, Math.PI]);
-  return shadowAll(g); }
-const cube = makeCube(); scene.add(cube); cube.position.set(-.62, 0, .35); cube.rotation.y = .35; cube.scale.setScalar(.72);
-const guy = makeGuy(); scene.add(guy); guy.position.set(-.3, 0, .05); guy.rotation.y = .2;
+// ───────── the refrigerant loop: evaporator inside, compressor + condenser + valve at the back ─────────
+// Each segment: points, tube radius, colour of the refrigerant at its start and end (cold blue → hot red → warm → cold).
+const zig = (x0, x1, y0, y1, n, z) => { const p = []; for (let i = 0; i < n; i++) { const y = lerp(y0, y1, i / (n - 1)), a = i % 2 ? x1 : x0, b = i % 2 ? x0 : x1; p.push([a, y, z], [b, y, z]); } return p; };
+const SEG = [
+  { k: 'cap', r: .0035, c: ['#ffe2b0', '#5fc8ff'], p: [[-.32, .33, -.41], [-.24, .31, -.38], [-.2, .4, -.365], [-.2, .8, -.365], [-.2, 1.05, -.365], [-.22, 1.08, -.31], [-.27, 1.08, -.31]] },
+  { k: 'evap', r: .0055, c: ['#5fc8ff', '#9fd4ff'], p: zig(-.27, .27, 1.08, 1.22, 5, -.31) },
+  { k: 'suc', r: .0055, c: ['#9fd4ff', '#b9c4ff'], p: [[.27, 1.22, -.31], [.31, 1.21, -.36], [.33, 1.0, -.37], [.33, .45, -.38], [.3, .3, -.42], [.22, .22, -.47]] },
+  { k: 'comp', r: 0, c: ['#b9c4ff', '#ff3a1f'], p: [[.22, .22, -.47], [.12, .2, -.5], [.02, .22, -.47]] },
+  { k: 'dis', r: .0055, c: ['#ff3a1f', '#ff3a1f'], p: [[.02, .22, -.47], [-.03, .34, -.45], [.1, .44, -.42], [.26, .46, -.41]] },
+  { k: 'cond', r: .0055, c: ['#ff3a1f', '#ffc98a'], p: zig(.26, -.26, .46, 1.6, 11, -.41) },
+  { k: 'liq', r: .0045, c: ['#ffc98a', '#ffe2b0'], p: [[-.26, 1.6, -.41], [-.32, 1.55, -.41], [-.32, 1.0, -.41], [-.32, .5, -.41], [-.32, .33, -.41]] },
+];
+function pipesOn(F) {
+  const P = { segs: [], mats: {} };
+  let tot = 0;
+  for (const s of SEG) {
+    const curve = new THREE.CatmullRomCurve3(s.p.map(v => new THREE.Vector3(...v)), false, 'centripetal');
+    const len = curve.getLength();
+    const mat = s.k === 'cond' ? M('#24272b', { metalness: .5, roughness: .45, emissive: '#ff5a2a', emissiveIntensity: 0 })
+      : s.k === 'evap' ? M('#d7e8f2', { metalness: .6, roughness: .25, emissive: '#5fc8ff', emissiveIntensity: 0 }) : copper('#ffb070');
+    if (s.r > 0) add(F, new THREE.TubeGeometry(curve, Math.max(40, s.p.length * 24), s.r, 10, false), mat);
+    P.segs.push({ ...s, curve, len, d0: tot, c0: new THREE.Color(s.c[0]), c1: new THREE.Color(s.c[1]) }); P.mats[s.k] = mat; tot += len;
+  }
+  P.total = tot;
+  // condenser wires and frame
+  for (let x = -.25; x <= .251; x += .036) add(F, new THREE.CylinderGeometry(.0018, .0018, 1.16, 6), P.mats.cond, x, 1.03, -.418);
+  for (const y of [.44, 1.62]) add(F, box(.58, .02, .006, .002), P.mats.cond, 0, y, -.405);
+  // compressor: black dome on rubber feet, with a grey terminal box and a sticker
+  const comp = group(F, .12, .03, -.5); P.comp = comp;
+  add(comp, box(.3, .015, .2, .004), M('#3a3d42', { metalness: .6, roughness: .5 }), 0, 0, 0);
+  for (const [x, z] of [[-.1, -.06], [.1, -.06], [-.1, .06], [.1, .06]]) add(comp, new THREE.CylinderGeometry(.014, .016, .02, 12), M('#1a1a1a', { roughness: .9 }), x, .018, z);
+  P.compMat = M('#1c1e21', { metalness: .55, roughness: .38, emissive: '#ff3a1f', emissiveIntensity: 0 });
+  add(comp, lathe([[0, 0], [.095, 0], [.1, .02], [.1, .12], [.09, .16], [.06, .185], [0, .19]], 48), P.compMat, 0, .03, 0, [0, 0, 0], [1.25, 1, 1]);
+  add(comp, box(.05, .06, .04, .006), M('#8b9096', { roughness: .5 }), -.12, .1, -.04);
+  add(comp, new THREE.PlaneGeometry(.07, .035), M('#fff', { map: L('#f4f4f0', '#1b1422', 'R600a', 256, 128, null, .3) }), 0, .12, -.1, [0, Math.PI, 0]);
+  // filter drier + valve on the liquid line
+  P.valveMat = M('#c9a14a', { metalness: .8, roughness: .3, emissive: '#5fc8ff', emissiveIntensity: 0 });
+  add(F, new THREE.CylinderGeometry(.012, .012, .09, 20), P.valveMat, -.32, .42, -.41);
+  P.valve = [-.31, .33, -.4];
+  // refrigerant beads
+  const N = 120; P.N = N;
+  P.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(.0072, 12, 10), new THREE.MeshBasicMaterial({ toneMapped: false }), N); F.add(P.beads);
+  for (let i = 0; i < N; i++) P.beads.setColorAt(i, new THREE.Color('#fff'));
+  return P;
+}
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _p = new THREE.Vector3();
+function flow(P, t, speed = .16) {
+  for (let i = 0; i < P.N; i++) {
+    const d = (((i / P.N) + t * speed / P.total) % 1) * P.total;
+    let s = P.segs[0]; for (const x of P.segs) if (d >= x.d0) s = x;
+    const u = clamp((d - s.d0) / s.len, 0, 1); s.curve.getPointAt(u, _p);
+    const sc = s.k === 'comp' ? .001 : 1; _m.makeScale(sc, sc, sc).setPosition(_p); P.beads.setMatrixAt(i, _m);
+    _c.copy(s.c0).lerp(s.c1, u); P.beads.setColorAt(i, _c);
+  }
+  P.beads.instanceMatrix.needsUpdate = true; P.beads.instanceColor.needsUpdate = true;
+}
 
-// ───────── light ─────────
-scene.add(new THREE.HemisphereLight('#fff6e8', '#8a6a4a', .55));
-const sun = new THREE.DirectionalLight('#fff0d8', 2.4); sun.position.set(-3, 4.5, 3.5); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: .5, far: 12 }); sun.shadow.radius = 4; sun.shadow.bias = -.0004; scene.add(sun);
-const fill = new THREE.DirectionalLight('#dfe9ff', .5); fill.position.set(3, 2, 4); scene.add(fill);
-shadowAll(F); shadowAll(room);
+// soft glowing puffs (heat / cold, sweat), as sprites
+const puffTex = TEX.label('rgba(0,0,0,0)', '#fff', '', 128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.clearRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+puffTex.repeat.set(1, 1);
+function puffs(parent, n, additive = true) { const a = []; for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#ff8a3a', transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending })); s.visible = false; parent.add(s); a.push(s); } return a; }
+function puffAlong(s, a, b, ph, size, col, alpha = .8) {
+  s.visible = ph > 0 && ph < 1; if (!s.visible) return;
+  const w = Math.sin(ph * 9 + a[0] * 7) * .12 * size;
+  s.position.set(lerp(a[0], b[0], ph) + w, lerp(a[1], b[1], ph) + Math.sin(ph * 3) * size * .5, lerp(a[2], b[2], ph));
+  s.scale.setScalar(size * (.6 + ph * .6)); s.material.color.set(col); s.material.opacity = alpha * Math.sin(ph * Math.PI);
+}
 
-// ───────── time ─────────
-window.DUR = 8;
-window.render = t => {
-  const k = t / 8;
-  camera.position.set(.02 + Math.sin(k * 1.2) * .12, 1.15, 6.3 - k * .3); camera.lookAt(.02, 1.0, -.2);
-  doorPivot.rotation.y = -2.15 + Math.sin(t * .7) * .03;
-  guy.children.forEach(() => {}); guy.position.y = Math.abs(Math.sin(t * 3)) * .005;
-  renderer.render(scene, camera);
-};
-document.fonts.load('800 40px Heebo').finally(() => { window.render(0); window.READY = true; });
+// ───────── kitchen ─────────
+const KIT = group(scene);
+add(KIT, new THREE.PlaneGeometry(14, 10), M('#ffffff', { map: TEX.wood([4, 3]), roughness: .42 }), 0, 0, 0, [-Math.PI / 2, 0, 0]);
+add(KIT, new THREE.PlaneGeometry(14, 5), M('#ece4d6', { roughness: .9 }), 0, 2.5, -1.2);
+add(KIT, new THREE.PlaneGeometry(4.2, .9), M('#ffffff', { map: TEX.tiles([10, 2]), roughness: .15 }), -2.3, 1.38, -1.19);
+add(KIT, box(14, .1, .03, .01), M('#f4f1ea'), 0, .05, -1.18);
+{ const cab = group(KIT, -2.3, 0, -.88);
+  for (let i = 0; i < 6; i++) { const x = -1.55 + i * .62;
+    add(cab, box(.6, .78, .6, .02), M('#5f7f6f', { roughness: .5 }), x, .47, 0);
+    add(cab, box(.54, .7, .02, .012), M('#6c8d7c', { roughness: .42 }), x, .48, .305);
+    add(cab, new THREE.CylinderGeometry(.011, .011, .16, 12), steel, x + .19, .7, .33); }
+  add(cab, box(3.8, .04, .66, .006), M('#d9d3c8', { roughness: .22 }), 0, .88, .02);
+  add(cab, box(3.7, .08, .55, .01), M('#2a2421'), 0, .04, -.02);
+  for (let i = 0; i < 6; i++) { const x = -1.55 + i * .62; add(cab, box(.6, .7, .35, .02), M('#6c8d7c', { roughness: .45 }), x, 2.0, -.12); add(cab, new THREE.CylinderGeometry(.011, .011, .12, 12), steel, x + .19, 1.72, .06); }
+  const k = group(cab, 1.0, .9, .05); add(k, lathe([[0, 0], [.1, 0], [.1, .03], [.085, .2], [.04, .23], [0, .235]], 40), steel); add(k, new THREE.TorusGeometry(.07, .012, 8, 24, Math.PI), M('#222'), 0, .2, 0, [0, Math.PI / 2, 0]);
+  const bowl = group(cab, .3, .9, .05); add(bowl, lathe([[0, 0], [.08, 0], [.15, .06], [.16, .08], [.155, .085], [.07, .015], [0, .015]], 40), M('#e9e2d5', { roughness: .3 }));
+  for (const [x, z, c] of [[-.05, 0, '#f29c1f'], [.05, .03, '#f2a72a'], [0, -.05, '#c7262a'], [.03, .06, '#7cb63a']]) add(bowl, new THREE.SphereGeometry(.045, 24, 18), MP(c, { roughness: .4, clearcoat: .4 }), x, .07, z);
+  const pot = group(cab, -1.5, .9, 0); add(pot, lathe([[0, 0], [.07, 0], [.09, .14], [0, .14]], 30), M('#b8643c', { roughness: .7 }));
+  for (let i = 0; i < 9; i++) add(pot, new THREE.SphereGeometry(.05, 12, 10), M(i % 2 ? '#3f8a3a' : '#4f9a45', { roughness: .7 }), Math.cos(i) * .06, .2 + (i % 3) * .05, Math.sin(i) * .06, [0, 0, 0], [.6, 1.4, .6]);
+}
+{ const win = group(KIT, -1.6, 2.25, -1.19); add(win, new THREE.PlaneGeometry(.9, .8), glow('#fff6e2', .7)); add(win, box(.96, .04, .04, .01), M('#ffffff'), 0, -.42, .02); add(win, box(.04, .8, .03, .01), M('#ffffff'), 0, 0, .02); }
+// wall thermometer (for the return)
+const thermo = group(KIT, -.75, 1.5, -1.18);
+add(thermo, box(.12, .38, .025, .02), M('#f6f6f2', { roughness: .4 }), 0, 0, 0);
+add(thermo, new THREE.CylinderGeometry(.008, .008, .26, 12), MP('#ffffff', { transparent: true, opacity: .5 }), 0, .0, .016);
+const merc = add(thermo, new THREE.CylinderGeometry(.006, .006, 1, 10), M('#e0262a', { emissive: '#7a0000', emissiveIntensity: .3 }), 0, 0, .017);
+add(thermo, new THREE.SphereGeometry(.016, 16, 12), M('#e0262a'), 0, -.13, .017);
+const tFace = [24, 25, 26, 27].map(v => L('#f6f6f2', '#1b1422', `${v}°`, 256, 128, null, .6));
+const thermoLabel = add(thermo, new THREE.PlaneGeometry(.11, .055), M('#fff', { map: tFace[0] }), 0, .155, .014);
+const KF = fridge(KIT, { s: 1, door: true });
+KF.F.position.set(.45, 0, -.76);
+
+// ───────── inside world: the same fridge, eight times bigger ─────────
+const IX = 60, S8 = 8;
+const IN = group(scene, IX, 0, 0);
+add(IN, new THREE.PlaneGeometry(80, 80), M('#ffffff', { map: TEX.wood([12, 12]), roughness: .5 }), 0, 0, 0, [-Math.PI / 2, 0, 0]);
+add(IN, new THREE.PlaneGeometry(80, 30), M('#cfc6b8', { roughness: .9 }), 0, 15, -14);
+add(IN, new THREE.PlaneGeometry(80, 30), M('#ddd4c4', { roughness: .9 }), 0, 15, 5.5, [0, Math.PI, 0]);
+const BF = fridge(IN, { s: S8, door: false, pipes: true, lampI: 1.2 });
+const inLight = new THREE.PointLight('#e9f4ff', 60, 30, 1.6); IN.add(inLight);
+const P = BF.P;
+const heat = puffs(IN, 40);
+const wIN = p => { const v = new THREE.Vector3(...p); BF.F.localToWorld(v); return v.toArray(); };
+
+// ───────── characters, portal ─────────
+const G = makeGuy(), C = makeCube(); scene.add(G.root, C.root);
+const POR = makePortal(); scene.add(POR.g);
+const sweat = puffs(scene, 6, false);
+
+// ───────── shots ─────────
+const V = (p, at, fov = 36) => ({ p, at, fov });
+const portalPos = [.45, 1.12, -.36];
+const both = () => [...bodyPts(G), ...bodyPts(C)];
+const FR = [[.1, 0, -.42], [.8, 0, -.42], [.1, 1.8, -.42], [.8, 1.8, -.42]];
+const doorTip = t => KF.doorPivot.rotation.y > .3 ? [[1.08, 1.25, .25], [1.08, .1, .25]] : [];
+const SHOTS = [
+  [0, { fit: t => [...both(), ...FR, ...doorTip(t)], dir: [0, .07], fov: 34 }],
+  [AT.c1 - .15, { fit: both, dir: [-.12, .05], fov: 34 }],
+  [PT.open - .5, { fit: () => [...both(), [.15, 1.4, -.4], [.75, .8, -.4]], dir: [.08, .05], fov: 34, push: [1, 1.12] }],
+  [PT.rush, V([.42, 1.14, 2.6], [.45, 1.12, -.4]), V([.45, 1.12, -.2], [.45, 1.12, -1.2]), 'in3'],
+  // inside: on the top shelf, the evaporator behind them
+  [PT.sw, { fit: () => [...both(), [IX - 2, 9.8, -2.4], [IX + 2, 9.8, -2.4]], dir: [0, .03], fov: 38 }],
+  [AT.g2 - .1, { fit: both, dir: [-.18, .03], fov: 36 }],
+  // the back: compressor, condenser, valve
+  [AT.c3 - .05, { fit: () => [...both(), [IX + .1, 0, -4.8], [IX + 1.9, 1.9, -4.8]], dir: [Math.PI + .35, .08], fov: 38 }],
+  [AT.c4 - .1, { fit: () => [...both(), [IX - 2.1, 7.2, -3.3], [IX + 2.1, 7.2, -3.3]], dir: [Math.PI + .12, -.12], dir2: [Math.PI + .05, -.06], fov: 44 }],
+  [AT.g3 - .1, { fit: both, dir: [Math.PI + .2, .05], fov: 36 }],
+  [AT.c5 - .1, { fit: () => [...both(), [IX - 2.6, 3.9, -3.3], [IX - 2.6, 2.4, -3.3]], dir: [Math.PI - .25, .05], fov: 38 }],
+  // back in the kitchen
+  [AT.g4 - .3, { fit: t => [...both(), ...FR, ...doorTip(t)], dir: [0, .07], fov: 34 }],
+  [AT.c6 + 2.2, { fit: t => [...both(), ...FR, ...doorTip(t), [-.8, 1.8, -1.18]], dir: [.1, .06], fov: 34 }],
+  [AT.g5 - .1, { fit: () => [...bodyPts(G, { up: .35 }), ...bodyPts(C)], dir: [0, .04], fov: 34, push: [1, 1] }],
+  [AT.c7 - .4, { fit: both, dir: [-.12, .05], fov: 34 }],
+];
+const inside = t => t >= PT.sw && t < AT.g4 - .3;
+
+// ───────── per-frame ─────────
+const HOT = '#ff7a2a', COLD = '#7fd2ff';
+const _hp = new THREE.Vector3();
+function render(t) {
+  const inn = inside(t);
+  KIT.visible = !inn; IN.visible = inn;
+  scene.background.set(inn ? '#2e3338' : '#e6ddd0');
+  scene.environmentIntensity = inn ? .35 : .55;
+  LT.key.position.set(...(inn ? [IX - 8, 18, 10] : [-3, 4.5, 3.5])); LT.key.target.position.set(inn ? IX : 0, inn ? 4 : .5, 0);
+  LT.key.intensity = inn ? 1.6 : 2.4; LT.hemi.intensity = inn ? .35 : .55;
+  const sc = LT.key.shadow.camera, A = inn ? 14 : 3; Object.assign(sc, { left: -A, right: A, top: A, bottom: -A, far: inn ? 60 : 30 }); sc.updateProjectionMatrix();
+
+  if (!inn) {
+    const back = t >= AT.g4 - .3;
+    // door: opens on g1 and stays open through the portal; opened again on g4, slammed on g5
+    const open1 = eo(seg(t, AT.g1 + 1.5, AT.g1 + 2.3));
+    const open2 = eo(seg(t, AT.g4 + .45, AT.g4 + 1.15)) * (1 - ei(seg(t, AT.g5 - .05, AT.g5 + .15)));
+    const op = back ? open2 : open1;
+    KF.doorPivot.rotation.y = op * 1.85; KF.lamp.intensity = op * 1.6;
+    // guy: walks in, reaches for the handle, then turns to the cube
+    const gx = back ? lerp(-.55, -.18, eio(seg(t, AT.g4 - .3, AT.g4 + .4))) : lerp(-.6, -.2, eio(seg(t, .1, 1.3)));
+    const walking = back ? (t > AT.g4 - .3 && t < AT.g4 + .4) : t < 1.3;
+    G.root.position.set(gx, 0, back ? .05 : 0);
+    G.root.rotation.y = t < AT.g1 + 2.6 || (back && t < AT.g4 + 1.3) ? .45 : K.talking('CUBE', t) ? -.55 : .1;
+    const reach = back ? seg(t, AT.g4 + .1, AT.g4 + .45) * (1 - seg(t, AT.g4 + 1.2, AT.g4 + 1.5)) : seg(t, AT.g1 + 1.1, AT.g1 + 1.5) * (1 - seg(t, AT.g1 + 2.5, AT.g1 + 2.9));
+    const panic = back && t >= AT.g5 - .1 && t < AT.c7 + .5;
+    animate(G, t, { mood: panic ? 'panic' : back && t >= AT.c7 ? 'calm' : !back && t < AT.c1 ? 'proud' : t >= AT.c1 && t < PT.open ? 'surprised' : K.talking('GUY', t) ? 'curious' : 'neutral',
+      walk: walking ? 1.6 : 0, reach, panic, look: K.talking('CUBE', t) ? [-.6, -.3] : [.3, 0] });
+    // cube: walks in, then presses the remote to open the portal
+    C.root.position.set(lerp(-1.02, -.82, eio(seg(t, .3, 1.5))), 0, .4); C.root.rotation.y = K.talking('GUY', t) ? .55 : .2;
+    animate(C, t, { mood: back ? (t >= AT.c7 ? 'smug' : 'explain') : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: back ? 0 : K.deviceOut(t), press: K.devicePress(t), walk: t < 1.5 ? 2 : 0, look: [.6, .3] });
+    portalUpdate(POR, t, portalPos, .26);
+    // the room warms: thermometer column and number
+    const warm = back ? seg(t, AT.c6 + .5, AT.c6 + 5.5) : 0;
+    merc.scale.y = .1 + .1 * warm; merc.position.y = -.12 + merc.scale.y / 2;
+    thermoLabel.material.map = tFace[Math.min(3, Math.floor(warm * 3.999))];
+    // sweat drops
+    G.head.getWorldPosition(_hp);
+    sweat.forEach((s, i) => { if (!panic) { s.visible = false; return; } const ph = ((t - AT.g5) * .9 + i / 6) % 1;
+      puffAlong(s, [_hp.x + (i % 2 ? .17 : -.17), _hp.y + .05, _hp.z + .1], [_hp.x + (i % 2 ? .2 : -.2), _hp.y - .35, _hp.z + .1], ph, .05, '#9fdcff', .9); });
+  } else {
+    POR.g.visible = false; sweat.forEach(s => s.visible = false);
+    const front = t < AT.c3 - .05;
+    const drop = 1 - eo(seg(t, PT.sw, PT.sw + .6));
+    if (front) {
+      G.root.position.set(IX + .7, 8.05 + drop * 1.2, 1.5); C.root.position.set(IX - .35, 8.05 + drop * 1.4, 1.7);
+      G.root.rotation.y = K.talking('CUBE', t) ? -.4 : .1; C.root.rotation.y = .35;
+    } else {
+      const atValve = t >= AT.g3 - .1;
+      G.root.position.set(IX + (atValve ? -1.0 : -1.0), 0, -5.0); C.root.position.set(IX + (atValve ? -2.0 : -.15), 0, -5.6);
+      G.root.rotation.y = Math.PI + (K.talking('CUBE', t) ? .45 : -.1); C.root.rotation.y = Math.PI - .3;
+    }
+    animate(G, t, { mood: K.talking('GUY', t) ? 'curious' : 'neutral', look: front ? [-.4, .3] : [.4, .3] });
+    animate(C, t, { mood: K.talking('CUBE', t) ? 'explain' : 'happy', device: 0, look: [.4, .2] });
+    flow(P, t);
+    const hi = (a, b) => .9 * Math.min(seg(t, a, a + .4), 1 - seg(t, b - .3, b));
+    P.mats.evap.emissiveIntensity = hi(AT.c2, AT.c3);
+    P.compMat.emissiveIntensity = hi(AT.c3, AT.c4) * .06;
+    P.mats.cond.emissiveIntensity = hi(AT.c4, AT.g3) * .45;
+    P.valveMat.emissiveIntensity = hi(AT.c5, AT.c5 + 4);
+    P.comp.position.x = .12 + (t >= AT.c3 && t < AT.c4 ? Math.sin(t * 90) * .0015 : 0);
+    inLight.position.set(front ? 0 : -1, front ? 10 : 4, front ? 6 : -9);
+    // heat: from the food into the evaporator (c2), out of the condenser into the room (c4); cold puff at the valve (c5)
+    heat.forEach((s, i) => {
+      if (t >= AT.c2 + .6 && t < AT.c3) { const src = [BF.food.milk, BF.food.jam, BF.food.yog][i % 3], ph = ((t - AT.c2) * .45 + i / 40 * 3) % 1;
+        const dst = [lerp(-.25, .25, hash(i)), lerp(1.09, 1.21, hash(i + 9)), -.3];
+        puffAlong(s, wIN([src[0] + (hash(i + 2) - .5) * .05, src[1], src[2] + .04]), wIN(dst), ph, .55, HOT, .55); }
+      else if (t >= AT.c4 + .4 && t < AT.g3 + .5) { const ph = ((t - AT.c4) * .35 + i / 40 * 4) % 1, x = lerp(-.25, .25, hash(i)), y = lerp(.5, 1.0, hash(i + 5));
+        puffAlong(s, wIN([x, y, -.43]), wIN([x * 1.4, y + .35, -.75]), ph, .9, HOT, .5); }
+      else if (t >= AT.c5 + .8 && t < AT.c5 + 5) { const ph = ((t - AT.c5) * .6 + i / 40 * 2) % 1, v = wIN(P.valve);
+        puffAlong(s, v, [v[0] + (hash(i) - .5) * 1.2, v[1] + (hash(i + 4) - .3) * 1.0, v[2] - .5 - hash(i + 7)], ph, .35, COLD, .7); }
+      else s.visible = false;
+    });
+  }
+}
+// labels on the overlay
+function labels(t) {
+  if (!inside(t)) { if (t >= AT.c6 + .5 && t < AT.g5 - .2) pin('‎' + (24 + Math.min(3, Math.floor(seg(t, AT.c6 + .5, AT.c6 + 5.5) * 3.999))) + '°', [-.75, 1.78, -1.15], { bg: '#ffd9c8' }); return; }
+  if (t >= AT.c2 + .4 && t < AT.g2 - .1) { pin('מאייד', wIN([0, 1.25, -.3]), { dy: -40 }); pin('‎−20°', wIN([.18, 1.12, -.3]), { bg: '#dff2fb', dy: 30 }); }
+  if (t >= AT.c3 + .3 && t < AT.c4 - .2) { pin('מדחס', wIN([.12, .26, -.5]), { dy: -120 }); if (t > AT.c3 + 3.4) pin('‎+60°', wIN([0, .4, -.45]), { bg: '#ffd9c8', dy: -20 }); }
+  if (t >= AT.c4 + .3 && t < AT.g3) pin('מעבה', wIN([0, .9, -.42]));
+  if (t >= AT.c5 + .3 && t < AT.c5 + 5) pin('שסתום', wIN([-.32, .42, -.41]), { dy: -90 });
+}
+const EV = [
+  { t: AT.c2 + .5, type: 'bubbles', dur: 4, rate: 6, v: .25 },
+  { t: AT.c3 + 1.2, type: 'hum', dur: 4.5, f: 70, v: .45 },
+  { t: AT.c4 + .3, type: 'hiss', dur: 3, v: .12 },
+  { t: AT.c5 + 1.3, type: 'hiss', dur: 1.6, v: .3 },
+  { t: AT.g1 + 1.5, type: 'creak', v: .4 },
+  { t: AT.g4 + .45, type: 'creak', v: .5 },
+  { t: AT.c6 + 4.5, type: 'ding', m: 81, v: .3 },
+  { t: AT.g5, type: 'slam' },
+];
+go(t => { render(t); shoot(t, SHOTS);
+  const j = seg(t, AT.g5 - .05, AT.g5 + .45); if (j > 0 && j < 1) { const a = (1 - j) * .025; camera.position.x += Math.sin(t * 70) * a; camera.position.y += Math.cos(t * 83) * a; }
+  labels(t); }, EV, () => [G, C]);
