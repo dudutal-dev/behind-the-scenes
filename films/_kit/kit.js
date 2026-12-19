@@ -132,6 +132,7 @@ export const lineAt = t => LINES.find(l => t >= AT[l.id] && t < END[l.id]);
 const GMOOD = { proud: { lid: .22, brow: .8, sm: .9 }, neutral: { lid: .12, brow: .2, sm: .3 }, curious: { lid: .05, brow: .7, sm: .1, look: [.5, -.7] },
   surprised: { lid: 0, brow: 1, sm: -.3, panic: .3 }, panic: { lid: 0, brow: 1, sm: -.8, panic: 1, w: 1.15 }, calm: { lid: .3, brow: -.1, sm: -.3 }, happy: { lid: .15, brow: .6, sm: 1 } };
 export function GUY(x, y, s, face, t, o = {}) {
+  if (o.shadow !== false) groundShadow(x, y, 120 * s);
   const q = q12(t), m = { ...GMOOD[o.mood || 'neutral'] }, tk = talking('GUY', t);
   let armR = [96, -250 + Math.sin(q * 3) * 3], armL = [-92, -250];
   if (tk) armR = [118 + Math.sin(q * 7) * 14, -330 + Math.sin(q * 9) * 22];
@@ -142,6 +143,7 @@ export function GUY(x, y, s, face, t, o = {}) {
 }
 const CMOOD = { deadpan: { lid: .46, sm: -.1 }, explain: { lid: .32, sm: 0 }, smug: { lid: .5, sm: .3 }, surprised: { lid: 0, sm: -.4 }, happy: { lid: .2, sm: .6 } };
 export function CUBE(x, y, s, face, t, o = {}) {
+  if (o.shadow !== false) groundShadow(x, y, 135 * s);
   const q = q12(t), m = { ...CMOOD[o.mood || 'deadpan'] }, tk = talking('CUBE', t);
   let armR = [128, -96 + Math.sin(q * 3) * 3];
   if (o.point != null) { const a = o.point; armR = [100 + Math.cos(a) * 110, -140 + Math.sin(a) * 110]; }
@@ -194,6 +196,14 @@ function wrap(g, s, maxW) { const w = s.split(' '), out = []; let cur = ''; for 
 // In the app's feed the video fills a phone screen (cropped about 100 px on each side), and the title bar and tabs
 // cover its bottom fifth. So the subtitles sit near the top, like the rest of the series, and stay narrow.
 export const SUB_Y = 300, SUB_W = 740, BX = 150;
+// soft contact shadow under a character (look v2)
+export function groundShadow(x, y, r) { const g = T.g, [a, b] = T.tx(x, y), z = T.zoom(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(a, b, 0, a, b, r * z); gr.addColorStop(0, 'rgba(20,12,30,.32)'); gr.addColorStop(1, 'rgba(20,12,30,0)');
+  g.fillStyle = gr; g.save(); g.translate(a, b); g.scale(1, .22); g.translate(-a, -b); g.beginPath(); g.arc(a, b, r * z, 0, TAU); g.fill(); g.restore(); }
+// gentle light falloff toward the corners: depth and focus (look v2)
+export function vignette() { const g = T.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .45, H * .78); gr.addColorStop(0, 'rgba(15,10,25,0)'); gr.addColorStop(1, 'rgba(15,10,25,.30)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); }
 export function subs(t) {
   const g = T.g, l = LINES.find(l => t >= AT[l.id] - .05 && t < Math.max(END[l.id] + .45, AT[l.id] + 1.3)); 
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -236,7 +246,7 @@ export function tag(str, x, y, { size = 46, fill = '#fff', col = INK, bg = null,
 export function run(render, ev = []) {
   const std = [{ t: PT.open - 1.0, type: 'whip' }, { t: PT.open - .1, type: 'click' }, { t: PT.open, type: 'portal' }, { t: PT.rush, type: 'rush' }, { t: PT.sw + .05, type: 'land' }];
   window.DUR = DUR; window.EV = [...std, ...ev].sort((a, b) => a.t - b.t);
-  window.render = t => { t = clamp(t, 0, DUR - 1e-4); T.frame(t); T.g.setTransform(1, 0, 0, 1, 0, 0); T.g.clearRect(0, 0, W, H); T.reset(); render(t); swirl(t); subs(t); };
+  window.render = t => { t = clamp(t, 0, DUR - 1e-4); T.frame(t); T.g.setTransform(1, 0, 0, 1, 0, 0); T.g.clearRect(0, 0, W, H); T.reset(); render(t); vignette(); swirl(t); subs(t); };
   document.fonts.load('800 56px Heebo', 'אב').then(() => { window.render(0); window.READY = true; });
 }
 export function init() { T.init(document.getElementById('c')); }

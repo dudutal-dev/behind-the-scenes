@@ -27,7 +27,8 @@ function kitchen(t) {
   K.room({ wall: '#eae3d6', floor: '#a9825a', floorS: '#8d6a45', tiles: [880, 1180, '#f2efe8', '#d9d3c6'] });
   K.counter(-300, 360, 1180, { col: '#6f8a7a', colS: '#5b7465', slab: '#d8d2c6' });
   shape(rr(40, 1040, 90, 140, 12), { fill: '#c95a3a', lw: 6 }); shape(rr(54, 1010, 62, 40, 8), { fill: '#3a3a3a', lw: 5 });   // קומקום
-  fridgeFront(t);
+  // a real fridge is about as tall as a person: scale it around its foot
+  push(); translate(760, 1560); scale(.8); translate(-760, -1560); fridgeFront(t); pop();
 }
 
 // ───────── בתוך המקרר: מעגל הקירור ─────────

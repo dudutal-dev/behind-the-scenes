@@ -23,8 +23,22 @@ export const getM = () => M.slice();
 export const setM = m => { M = m.slice(); };
 
 // —— global state (set every frame)——
-export const S = { boil: 0, amp: 1.7, sid: 0, lw: 7, lwScale: 1 };
-export function frame(t, { amp = 1.7 } = {}) {
+export const S = { boil: 0, amp: 1.1, sid: 0, lw: 6, lwScale: 1 };
+// —— look v2: vivid colour + volume shading ——
+// vivid(): every fill colour gets more saturation and a little more contrast, so materials read crisp, not muddy.
+// Fills are drawn as a soft top-light gradient (light top, deeper bottom) with a thin highlight along the top edge.
+export const LOOK = { sat: 1.75, con: 1.16, grad: .22, hi: .5 };
+const VC = new Map();
+function hex2rgb(c) { c = c.trim(); if (c[0] !== '#') return null; if (c.length === 4) c = '#' + [...c.slice(1)].map(x => x + x).join(''); if (c.length !== 7) return null; return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); }
+function rgb2hsl([r, g_, b]) { const mx = Math.max(r, g_, b), mn = Math.min(r, g_, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); let h = mx === r ? (g_ - b) / d + (g_ < b ? 6 : 0) : mx === g_ ? (b - r) / d + 2 : (r - g_) / d + 4; return [h / 6, s, l]; }
+function hsl2hex(h, s, l) { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); }
+export function vivid(c, dl = 0) {
+  if (typeof c !== 'string') return c; const key = c + '|' + dl; if (VC.has(key)) return VC.get(key);
+  const rgb = hex2rgb(c); if (!rgb) { VC.set(key, c); return c; }
+  let [h, s, l] = rgb2hsl(rgb); s = clamp(s * LOOK.sat, 0, 1); l = clamp(.5 + (l - .5) * LOOK.con + dl, 0, 1);
+  const out = hsl2hex(h, s, l); VC.set(key, out); return out;
+}
+export function frame(t, { amp = 1.1 } = {}) {
   S.boil = Math.floor(t * 12 + 1e-6) % 3; S.amp = amp; S.sid = 0; reset();
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -122,19 +136,28 @@ export function shape(pts, o = {}) {
   const P = pathOf(s, closed);
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (o.alpha != null) g.globalAlpha = o.alpha;
-  if (o.fill && closed) { g.fillStyle = o.fill; g.fill(P); }
-  if (o.shade) { g.save(); g.clip(P); o.shade(); g.restore(); }
+  if (o.fill && closed) {
+    let xs = Infinity, ys = Infinity, xe = -Infinity, ye = -Infinity; for (const [x, y] of s) { if (x < xs) xs = x; if (x > xe) xe = x; if (y < ys) ys = y; if (y > ye) ye = y; }
+    const h = ye - ys, flat = o.flat || typeof o.fill !== 'string' || h < 24 || h > 2600;
+    if (flat) g.fillStyle = vivid(o.fill);
+    else { const gr = g.createLinearGradient(0, ys, 0, ye); gr.addColorStop(0, vivid(o.fill, LOOK.grad * .55)); gr.addColorStop(.55, vivid(o.fill)); gr.addColorStop(1, vivid(o.fill, -LOOK.grad * .6)); g.fillStyle = gr; }
+    g.fill(P);
+    if (!flat && o.stroke !== false && o.line !== null && h > 50 && xe - xs > 40) {
+      g.save(); g.clip(P); g.translate(0, Math.min(10, h * .05)); g.globalAlpha *= LOOK.hi; g.lineWidth = Math.min(8, h * .05); g.strokeStyle = '#ffffff'; g.lineJoin = 'round'; g.stroke(P); g.restore();
+    }
+  }
+  if (o.shade) { g.save(); g.clip(P); const ga = g.globalAlpha; o.shade(); g.globalAlpha = ga; g.restore(); }
   if (o.stroke !== false && o.line !== null) outline(P, o.lw ?? S.lw, o.line ?? INK);
   if (o.alpha != null) g.globalAlpha = 1;
   return P;
 }
 export function outline(P, lw = S.lw, col = INK) {
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.lineWidth = lw * S.lwScale; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = col; g.stroke(P);
+  g.lineWidth = lw * S.lwScale; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = col === INK ? col : vivid(col); g.stroke(P);
 }
 export const fillOnly = (pts, fill, o = {}) => shape(pts, { ...o, fill, stroke: false });
 export const stroke = (pts, lw = S.lw, o = {}) => shape(pts, { ...o, closed: false, lw });
-export const dot = (x, y, r, col = INK) => { const [a, b] = tx(x, y); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = col; g.beginPath(); g.arc(a, b, Math.max(1.5, r * zoom()), 0, TAU); g.fill(); };
+export const dot = (x, y, r, col = INK) => { const [a, b] = tx(x, y); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = vivid(col); g.beginPath(); g.arc(a, b, Math.max(1.5, r * zoom()), 0, TAU); g.fill(); };
 
 // Text in world coordinates (signs etc.)
 export function text(str, x, y, { font = '800 40px "Baloo 2"', fill = INK, align = 'center', base = 'middle', rot = 0, outlineW = 0, outlineCol = INK } = {}) {
@@ -146,7 +169,7 @@ export function text(str, x, y, { font = '800 40px "Baloo 2"', fill = INK, align
 }
 
 // —— screen-space helpers ——
-export function screenRect(col, a = 1) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a; g.fillStyle = col; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+export function screenRect(col, a = 1) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a; g.fillStyle = vivid(col); g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
 // Flat banded "gradient" (cartoon sky: hard-edged colour bands)
 export function bands(cols, y0, y1, x0 = -4000, x1 = 6000) {
   const n = cols.length;
