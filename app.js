@@ -133,11 +133,20 @@ const VIDEOS = new Map([ // id → כותרת הכרטיס (סרטון ראשי 
 ]);
 // סרטונים נוספים לנושא (למשל מערכון): videos/<vid>.mp4, מוצגים בכרטיס נוסף ובפיד
 const EXTRA_FILMS = new Map([ // vid → { topic, title }
-  ["smoke-sketch", { topic: "smoke", title: "מערכון: הריח יעיר אותי" }],
-  ["ac-sketch", { topic: "ac", title: "מערכון: מזגן על שש עשרה" }],
-  ["wifi-sketch", { topic: "wifi", title: "מערכון: יש קליטה, אין אינטרנט" }],
-  ["lock-sketch", { topic: "lock", title: "מערכון: המפתח היחיד בעולם" }],
+  ["fridge-sketch", { topic: "fridge", title: "מערכון: להשאיר את המקרר פתוח" }],
+  ["microwave-sketch", { topic: "microwave", title: "מערכון: מחמם מבפנים החוצה" }],
+  ["induction-sketch", { topic: "induction", title: "מערכון: כל סיר מתכת" }],
+  ["solar-heater-sketch", { topic: "solar-heater", title: "מערכון: דוד שמש בחורף" }],
   ["toilet-sketch", { topic: "toilet", title: "מערכון: המים שנשארים באסלה" }],
+  ["lock-sketch", { topic: "lock", title: "מערכון: המפתח היחיד בעולם" }],
+  ["quartz-sketch", { topic: "quartz", title: "מערכון: שעון מכני יקר" }],
+  ["ac-sketch", { topic: "ac", title: "מערכון: מזגן על שש עשרה" }],
+  ["pressure-sketch", { topic: "pressure", title: "מערכון: להגביר את האש" }],
+  ["smoke-sketch", { topic: "smoke", title: "מערכון: הריח יעיר אותי" }],
+  ["washer-sketch", { topic: "washer", title: "מערכון: כפול אבקה" }],
+  ["dishwasher-sketch", { topic: "dishwasher", title: "מערכון: לשטוף לפני המדיח" }],
+  ["soap-sketch", { topic: "soap", title: "מערכון: סבון אנטיבקטריאלי" }],
+  ["wifi-sketch", { topic: "wifi", title: "מערכון: יש קליטה, אין אינטרנט" }],
   ["battery-sketch", { topic: "battery", title: "מערכון: לרוקן את הסוללה עד הסוף" }],
   ["pisa-sketch", { topic: "pisa", title: "מערכון: להחזיק את מגדל פיזה" }],
 ]);
