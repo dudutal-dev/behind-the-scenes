@@ -87,15 +87,13 @@ export function guy(x, y, s, face, p) {
   const jx = panic ? (hash(Math.floor(t * 12) * 3.1) - .5) * 7 * panic : 0; T.translate(jx, 0);
   const fl = T.mirrored();
   // arms: map the old kit targets (shoulder at y -405) to this body (shoulder at y -548)
-  const map = (h, sx) => [sx * 70 + (h[0] - sx * 78) * 1.4, -545 + (h[1] + 405) * 1.45];
-  const SR = [70, -545], SL = [-70, -545];
+  const map = (h, sx) => [sx * 64 + (h[0] - sx * 78) * 1.25, -540 + (h[1] + 405) * 1.3];
+  const SR = [64, -540], SL = [-64, -540];
   const hR = map(armR, 1), hL = map(armL, -1);
   // —— back arm ——
   {
-    const [E, H] = ik(SL, hL, 122, 118, -1);
-    limb([SL, E, H], 40, shade(C.sweater, .12), { w1: 36 });
-    flat(ellipse(H[0], H[1] - 2, 20, 22), shade(C.rib, .1), { line: .4 });
-    hand(H, E, shade(C.skin, .08), -1);
+    const [E, H] = ik(SL, hL, 104, 98, -1);
+    arm(SL, E, H, shade(C.sweater, .12), shade(C.rib, .1), shade(C.skin, .08), -1);
   }
   // —— legs ——
   const sw = stride * Math.sin(phase), lift = stride * Math.max(0, Math.cos(phase));
@@ -177,20 +175,40 @@ export function guy(x, y, s, face, p) {
   if (panic > .3) { drop(HX - 76, HY - 30, 1); drop(HX + 78, HY, .8); }
   // —— front arm ——
   {
-    const [E, H] = ik(SR, hR, 122, 118, 1);
-    limb([SR, E, H], 42, C.sweater, { w1: 38 });
-    flat(ellipse(H[0], H[1] - 2, 21, 23), C.rib, { line: .4 });
-    hand(H, E, C.skin, 1);
+    const [E, H] = ik(SR, hR, 104, 98, 1);
+    arm(SR, E, H, C.sweater, C.rib, C.skin, 1);
   }
   T.pop();
 }
-function hand(H, E, col, side) {
-  const a = Math.atan2(H[1] - E[1], H[0] - E[0]), c = Math.cos(a), s_ = Math.sin(a), X = (u, v) => [H[0] + c * u - s_ * v, H[1] + s_ * u + c * v];
-  const palm = smooth([X(6, -16), X(30, -14), X(40, -2), X(34, 14), X(10, 18), X(2, 4)]);
-  form(palm, col, [H[0] - 30, H[1] - 30, H[0] + 30, H[1] + 30], { lit: .12, dark: .16 });
-  const th = smooth([X(12, -14), X(22, -26), X(30, -22), X(24, -10)]);
-  form(th, col, [H[0] - 30, H[1] - 30, H[0] + 30, H[1] + 30], { lit: .12, dark: .16 });
-  for (const v of [-4, 4]) line(poly([X(28, v), X(38, v)], false), shade(col, .32), 1.8);
+// a sleeve that tapers from the shoulder to the wrist (one closed outline, form-shaded), a ribbed cuff, then the hand
+function arm(S, E, H, col, rib, skin, side) {
+  const W = [[S, 23], [E, 18], [H, 15]], A = [], B = [];
+  for (let i = 0; i < 3; i++) { const p = W[i][0], q = W[Math.max(0, i - 1)][0], r = W[Math.min(2, i + 1)][0];
+    let tx_ = r[0] - q[0], ty_ = r[1] - q[1]; const l = Math.hypot(tx_, ty_) || 1; tx_ /= l; ty_ /= l; const w = W[i][1];
+    A.push([p[0] - ty_ * w, p[1] + tx_ * w]); B.push([p[0] + ty_ * w, p[1] - tx_ * w]); }
+  const a0 = Math.atan2(E[1] - S[1], E[0] - S[0]), a1 = Math.atan2(H[1] - E[1], H[0] - E[0]);
+  const sleeve = P2(q => { q.moveTo(...A[0]); q.quadraticCurveTo(A[1][0], A[1][1], A[2][0], A[2][1]); q.lineTo(...B[2]); q.quadraticCurveTo(B[1][0], B[1][1], B[0][0], B[0][1]); q.arc(S[0], S[1], 23, a0 - Math.PI / 2, a0 + Math.PI / 2, true); q.closePath(); });
+  const xs = [S[0], E[0], H[0]], ys = [S[1], E[1], H[1]];
+  castShadow(sleeve, { dx: 6 * side, dy: 6, blur: 8, a: .22 });
+  form(sleeve, col, [Math.min(...xs) - 24, Math.min(...ys) - 24, Math.max(...xs) + 24, Math.max(...ys) + 24], { lit: .2, dark: .3, line: .5, lw: 2.8 });
+  // a soft crease at the elbow
+  line(P2(q => { const m = [E[0] + Math.cos(a1 + Math.PI / 2 * side) * 6, E[1] + Math.sin(a1 + Math.PI / 2 * side) * 6]; q.arc(m[0], m[1], 10, a1 - 1, a1 + 1); }), shade(col, .3), px(1.8), { alpha: .7 });
+  // cuff
+  const c = Math.cos(a1), s_ = Math.sin(a1), C = (u, v) => [H[0] + c * u - s_ * v, H[1] + s_ * u + c * v];
+  form(poly([C(-12, -17), C(4, -17), C(4, 17), C(-12, 17)]), rib, [H[0] - 18, H[1] - 18, H[0] + 18, H[1] + 18], { lit: .1, dark: .25 });
+  hand(C(4, 0), a1, skin, side);
+}
+// a relaxed hand: palm along the forearm, fingers together, thumb on the inner, upper side
+function hand(H, a, col, side) {
+  const c = Math.cos(a), s_ = Math.sin(a);
+  const n = [-s_, c], th = (n[0] * -side + n[1] * -.6) > 0 ? 1 : -1;      // thumb toward the body and upward
+  const X = (u, v) => [H[0] + c * u - s_ * v * th, H[1] + s_ * u + c * v * th];
+  const bb = [H[0] - 50, H[1] - 50, H[0] + 50, H[1] + 50];
+  const palm = smooth([X(0, -14), X(20, -16), X(40, -13), X(50, -4), X(50, 6), X(40, 13), X(18, 15), X(0, 13)], true, .9);
+  form(palm, col, bb, { lit: .14, dark: .18 });
+  for (const v of [-4, 4]) line(poly([X(34, v), X(48, v * 1.1)], false), shade(col, .3), px(1.6));      // finger gaps
+  const thumb = smooth([X(4, 10), X(16, 16), X(30, 22), X(36, 20), X(32, 13), X(16, 8)], true, .9);
+  form(thumb, col, bb, { lit: .1, dark: .22 });
 }
 export function mouthShape(cx, cy, mw, o, sm) {
   const hw = mw / 2, k = mw * .22, lc = [cx - hw, cy - sm * k], rc = [cx + hw, cy - sm * k];

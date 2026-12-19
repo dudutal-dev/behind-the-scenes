@@ -4,6 +4,7 @@ import * as L from './kit/look3.js';
 const { push, pop, translate, rotate, scale, seg, eo, ei, eio, lerp, clamp, hash, TAU, env, q12, AT, END, PT } = K;
 const { P2, poly, smooth, rrect, ellipse, form, flat, line, clip, castShadow, contact, glow, lin, rad, shade, tint, mix, rgba } = L;
 K.init(); await K.load();
+K.P.cube = L.CC.front;
 
 // ═════════ characters (look3) with the kit's automatic acting ═════════
 const GMOOD = { proud: { lid: .22, brow: .8, sm: .9 }, neutral: { lid: .12, brow: .2, sm: .3 }, curious: { lid: .05, brow: .7, sm: .1, look: [.5, -.7] },
@@ -238,26 +239,108 @@ function inside(t) {
   const la = .28 * (s.flap / 1.1), le = [722 - 92 * Math.cos(la), 300 - 92 * Math.sin(la)], fe = [hx - 86 * Math.cos(fa), hy - 86 * Math.sin(fa)];
   L.line(poly([le, fe], false), '#5d6772', 4);
   push(); translate(722, 300); rotate(la); L.form(rrect(-96, -8, 160, 16, 6), '#8b96a2', [-96, -8, 64, 8], { gloss: .4 }); pop();
-  // flow particles through the siphon
+  // the sewer fills while the siphon runs
+  if (s.siphon) { const k = s.full ? 1 : Math.max(s.prime, 1 - s.down); L.clip(poly(SEW), () => water(poly(band(SEWC.map(([x, y]) => [x + 10 * k, y + 28 * k]), 50 * k)), 1600, 1760, t)); }
+  // flow particles through the siphon, a swirl in the bowl
   if (s.full || (s.prime > 0 && s.down === 0)) { const lim = s.full ? 1 : s.prime;
-    for (let k = 0; k < 26; k++) { const u = (k / 26 + t * .55) % 1; if (u > .5 + lim * .5) continue; const [x, y] = TP.at(u); L.flat(ellipse(x, y, 11, 4, .4), 'rgba(233,247,255,.85)'); } }
+    for (let k = 0; k < 26; k++) { const u = (k / 26 + t * .55) % 1; if (u > .5 + lim * .5) continue; const [x, y] = TP.at(u); L.flat(ellipse(x, y, 11, 4, .4), 'rgba(233,247,255,.85)'); }
+    for (let k = 0; k < 14; k++) { const u = (k / 14 + t * .4) % 1, [x, y] = SP.at(u); L.flat(ellipse(x + 6, y + 26, 7, 4), 'rgba(233,247,255,.7)'); }
+    if (s.bowl < 1240) L.clip(smooth(BOWLP, true, .8), () => { for (let k = 0; k < 6; k++) { const a = t * 5 + k * TAU / 6, r = 60 + k * 18; L.line(P2(q => q.ellipse(380, s.bowl + 60, r, r * .25, 0, a, a + 1.2)), 'rgba(233,247,255,.8)', 5); } }); }
+  // air bubbles when the siphon breaks
+  if (s.down > 0 && s.down < 1) for (let k = 0; k < 7; k++) { const ph = (k / 7 + t * 1.4) % 1, [x, y] = TP.at(.42 + ph * .12); bubble(x + Math.sin(k * 3) * 14, y, 12); }
+  // the tank empties into the bowl
+  if (s.out > 0) { for (let k = 0; k < 8; k++) { const ph = (k / 8 + t * 1.8) % 1, x = lerp(681, 600, ph * ph), y = lerp(800, Math.max(980, s.bowl), ph); L.line(poly([[x - 6, y - 20], [x - 3, y + 8]], false), C.foam, 5); } }
+  // slow refill from the rim after the flush
+  if (s.trickle > 0) L.line(poly([[664, 900], [640, 960], [620, s.bowl]], false), rgba(C.water, .85), 14 * s.trickle);
+  // fill valve open: water sprays into the tank
+  const open = s.tank < .985 && ((t > AT.c2 && t < AT.c3 + .1) || t > REF0);
+  if (open) { L.line(smooth([[878, 350], [866, 372], [862, (350 + tankY) / 2], [866, tankY]], false), rgba(C.water, .85), 12); for (let k = 0; k < 3; k++) bubble(850 + k * 14 + hash(k + Math.floor(t * 12)) * 8, tankY - 6 - hash(k * 2 + Math.floor(t * 12)) * 14, 5); }
+  gas(s, t);
   return s;
+}
+function bubble(x, y, r) { L.flat(ellipse(x, y, r, r), 'rgba(230,246,255,.35)', { line: 'rgba(255,255,255,.9)', lw: 2 }); L.flat(ellipse(x - r * .35, y - r * .35, r * .3, r * .22), 'rgba(255,255,255,.9)'); }
+const GASP = K.path([[1120, 1712], [880, 1712], [796, 1660], [776, 1500], [770, 1200], [728, 1080], [690, 1062], [640, 1100], [580, 1230], [480, 1270], [400, 1250], [380, 1120], [340, 960], [280, 830], [190, 880], [100, 960], [20, 1080]]);
+function gas(s, t) {
+  if (s.gas <= 0) return;
+  for (let k = 0; k < 18; k++) { const u = s.gasT * .3 - k * .055; if (u < 0) continue;
+    const [x0, y0] = GASP.at(Math.min(u, .999)), over = Math.max(0, u - 1), x = x0 + (hash(k * 5.1) - .3) * 120 * Math.min(1, over * 3) + Math.sin(t * 2 + k) * 14, y = y0 - hash(k * 2.3) * 260 * Math.min(1, over * 3), r = (22 + 26 * Math.min(u, 1.2) + hash(k) * 10) * s.gas;
+    L.flat(ellipse(x, y, r, r * .85), 'rgba(164,186,70,.55)'); L.flat(ellipse(x - r * .3, y - r * .3, r * .45, r * .3), 'rgba(236,250,180,.45)'); }
+}
+// labels: a white pill with a thin leader to the part
+function label(txt, x, y, ax, ay, a) {
+  if (a <= 0) return; const g = K.g; L.apply(); const z = K.zoom(), fs = 40 / z;
+  g.font = `800 ${fs}px Heebo`; const w = g.measureText(txt).width + 44 / z, h = 64 / z;
+  g.globalAlpha = a; L.line(poly([[x, y], [ax, ay]], false), '#ffffff', 4 / z); L.flat(ellipse(ax, ay, 8 / z, 8 / z), '#ffffff', { line: '#1f2a36', lw: 2 });
+  L.castShadow(rrect(x - w / 2, y - h / 2, w, h, h / 2), { dx: 0, dy: 6 / z, blur: 10, a: .25 });
+  L.flat(rrect(x - w / 2, y - h / 2, w, h, h / 2), '#ffffff'); g.globalAlpha = a; g.fillStyle = '#1f2a36'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(txt, x, y + 2 / z); g.globalAlpha = 1;
+}
+function labels(t) {
+  const on = (a, b) => env(t, a, b, .25, .25);
+  label('מצוף', 760, 470, 830, 430, on(AT.c2 + .6, AT.g2));
+  label('פקק גומי', 520, 700, 690, 790, on(AT.c3 + .4, AT.g3));
+  label('סיפון', 900, 1150, 760, 1140, on(AT.c4 + .6, AT.c5 + 3));
+  label('שלולית', 260, 1060, 380, 1120, on(BRK + 2.5, AT.g4));
+  label('ביוב', 1150, 1600, 1000, 1710, on(AT.c6 + .2, AT.g5));
 }
 
 // ═════════ shots ═════════
-function render(t) {
-  window.__chars = [];
-  const inS = t >= PT.sw && t < AT.c7 - .6;
-  if (!inS) {
-    K.camera(t, [[0, [440, 1080, 1.08], [450, 1072, 1.1]]]);
-    bathroom(t);
-    CUBE(90, FL + 40, .9, 1, t, { mood: K.talking('CUBE', t) ? 'explain' : 'deadpan', look: [.6, -.5] });
-    GUY(370, FL + 30, 1, 1, t, { mood: t < AT.c1 ? 'curious' : 'neutral', look: [.6, -.2] });
-  } else {
-    K.camera(t, [[0, [290, 840, .76]]]);
-    push(); translate(300, FY); scale(.7); translate(-300, -FY); inside(t); pop();
-    CUBE(-160, FY, .86, 1, t, { mood: K.talking('CUBE', t) ? 'explain' : 'deadpan', device: 1, look: [.7, -.4] });
-    GUY(50, FY, .9, 1, t, { mood: 'curious', look: [.8, -.4] });
-  }
+const WIDE = [560, 900, .88];
+const SH = [[0, [440, 1060, 1.08], [450, 1056, 1.1]], [AT.c1 - .15, [300, 1062, 1.15], [310, 1060, 1.16]], [PT.rush, [310, 1060, 1.16], [700, 1300, 14], 'in3'],
+  [PT.sw, WIDE, [540, 950, .96]],
+  [AT.c2 + .1, [700, 494, 1.35], [700, 490, 1.4]],
+  [AT.g2 - .1, [740, 64, 1.4], [740, 60, 1.45]],
+  [AT.c3 - .02, [500, 700, 1.2], [500, 705, 1.25]],
+  [AT.c4, [480, 1080, 1.05], [480, 1075, 1.1]],
+  [AT.c5 + 3.2, WIDE, [540, 980, .96]],
+  [AT.g4 - .3, [300, 1250, 1.6], [300, 1250, 1.64]],
+  [AT.c6, [480, 1080, 1.05], [470, 1090, 1.09]],
+  [AT.g5 - .05, [230, 1260, 1.9], [230, 1260, 1.94]],
+  [AT.c7 - .8, [460, 1080, 1.05], [460, 1090, 1.1]]];
+K.shake(AT.g5 + .05, .45, 16);
+// characters: on the rim, on the lid, on the seat, then on the floor
+function cast(t) {
+  if (t < AT.g2 - .1) return { c: [450, 836, .36, 1], g: [540, 836, .36, -1] };
+  if (t < AT.c3 - .02) return { c: [612, 196, .36, 1], g: [806, 196, .36, -1] };
+  if (t < AT.c4) return { c: [220, 836, .36, 1], g: [340, 836, .38, 1] };
+  return { c: [170, 1500, .42, 1], g: [280, 1500, .42, 1] };
 }
-K.run(render, []);
+function render(t) {
+  push(); K.camera(t, SH);
+  if (t < PT.sw) {
+    bathroom(t);
+    CUBE(175, FL + 40, .9, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
+    const sc = seg(t, PT.open + .1, PT.open + .35);
+    GUY(415, FL + 30, 1, -1, t, { mood: sc ? 'surprised' : t < AT.c1 ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
+    K.portalAt(TX + 140, FL - 260, t, 105);
+  } else {
+    const s = inside(t), { c, g } = cast(t);
+    const jump = t >= PRESS - .25 && t < PRESS + .15 ? Math.sin(seg(t, PRESS - .25, PRESS + .15) * Math.PI) * 40 : 0;
+    const gasHit = s.gas > 0 && s.gasT > 2.9;
+    let gm = K.talking('GUY', t) ? 'curious' : 'neutral';
+    if (t >= AT.c3 && t < AT.c3 + 1.6) gm = 'surprised';
+    if (t >= AT.g4 && t < AT.c6) gm = 'proud';
+    if (gasHit || (t >= AT.g5 - .1 && t < AT.c7)) gm = 'panic';
+    if (t >= AT.c7) gm = 'calm';
+    const look = t < AT.c3 ? [-.6, .7] : t < AT.c4 ? [.8, .5] : [.8, -.3];
+    CUBE(c[0], c[1], c[2], c[3], t, { mood: t >= AT.c7 ? 'smug' : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: 1, press: t >= DRY0 - .2 && t < DRY0 + .15 ? 1 : 0, look: t >= AT.c7 ? [.9, -.1] : [.6, -.4] });
+    GUY(g[0], g[1] - jump, g[2], g[3], t, { mood: gm, look: gm === 'panic' ? [.3, -.2] : look, sq: jump ? -.03 : t >= PRESS - .3 && t < PRESS - .2 ? .06 : 0 });
+    labels(t);
+  }
+  pop();
+}
+K.run(render, [
+  { t: .4, type: 'drip', v: .3 }, { t: 2.6, type: 'drip', v: .25 },
+  { t: AT.c2 + .3, type: 'bubbles', dur: 3.4, rate: 7, v: .22 },
+  { t: AT.c2 + 3.8, type: 'tick', v: .6 },
+  { t: PRESS + .15, type: 'clack', v: .9 },
+  { t: AT.c3 + .1, type: 'splash', v: .6 },
+  { t: AT.c3 + .2, type: 'rumble', dur: 3.2, v: .45 },
+  { t: SP0 + .3, type: 'whoosh', dur: 1.3, v: .55 },
+  { t: SP1, type: 'rumble', dur: BRK - SP1, v: .35 },
+  { t: BRK, type: 'bubbles', dur: 1.5, rate: 12, v: .5 },
+  { t: REF0, type: 'hiss', dur: 5, v: .1 },
+  { t: DRY0, type: 'pop', v: .7 }, { t: DRY0 + .05, type: 'sweep', dur: .5, f0: 900, f1: 200, v: .22 },
+  { t: GAS0 + .3, type: 'rumble', dur: 2.6, v: .25 },
+  { t: AT.g5, type: 'thump', v: .7 },
+  { t: BACK + .2, type: 'drip', v: .4 },
+]);

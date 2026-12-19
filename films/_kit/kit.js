@@ -195,7 +195,7 @@ export const deviceOut = t => eo(seg(q12(t), PT.open - 1.0, PT.open - .7));
 export const devicePress = t => (q12(t) >= PT.open - .1 && q12(t) < PT.open + .2) ? 1 : 0;
 
 // ───────── כתוביות ומיתוג ─────────
-const WHO = { GUY: P.sweater, CUBE: P.cube };
+const WHO = { get GUY() { return P.sweater; }, get CUBE() { return P.cube; } };
 function wrap(g, s, maxW) { const w = s.split(' '), out = []; let cur = ''; for (const x of w) { const n = cur ? cur + ' ' + x : x; if (g.measureText(n).width > maxW && cur) { out.push(cur); cur = x; } else cur = n; } out.push(cur); return out; }
 // In the app's feed the video fills a phone screen (cropped about 100 px on each side), and the title bar and tabs
 // cover its bottom fifth. So the subtitles sit near the top, like the rest of the series, and stay narrow.
