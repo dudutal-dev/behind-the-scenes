@@ -1,0 +1,21 @@
+מנעול צילינדר: קוד של גבהים. חומרים של צד שלישי בסרטון
+
+קריינות
+- ElevenLabs, מודל eleven_v3, קול מעוצב מחשבון בעל הסרטון ("מאחורי הקלעים — דוקומנטרית א").
+  השימוש כפוף לתנאי השירות של ElevenLabs.
+
+גופנים
+- Heebo, Oded Ezer ואחרים. SIL Open Font License 1.1. fonts/LICENSE-heebo.txt
+- IBM Plex Mono, IBM Corp. SIL Open Font License 1.1. fonts/LICENSE-ibm-plex-mono.txt
+
+קוד (לא מופיע בתמונה, נדרש לבנייה)
+- three.js r170, MIT. https://github.com/mrdoob/three.js
+- three-bvh-csg 0.0.17, MIT. https://github.com/gkjohnson/three-bvh-csg (vendor/)
+- three-mesh-bvh 0.9.1, MIT. https://github.com/gkjohnson/three-mesh-bvh (vendor/)
+
+מוזיקה ואפקטים
+- מקוריים, מסונתזים בקוד (mix.py). אין דגימות ואין הקלטות של צד שלישי.
+
+תוכן
+- העובדות מתוך הנושא "מנעול צילינדר" באפליקציית "מאחורי הקלעים" (content-more.js).
+  המנעול בסרטון הוא דגם לימודי במידות עגולות, לא דגם של יצרן מסוים.
