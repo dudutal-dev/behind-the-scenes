@@ -12,13 +12,13 @@ const W = 1080, H = 1920, DUR = TL.dur;
 const cv = document.getElementById('c'); const g = T.init(cv);
 const env = (t, a, b, fi = .15, fo = .15) => Math.min(seg(t, a, a + fi), 1 - seg(t, b - fo, b));
 
-const P = { skin: '#e9b98f', skinS: '#cf9a70', hair: '#4a2c20', hairS: '#33201a', sweater: '#e2a93b', sweaterS: '#bd8526', pants: '#7c8a4e', pantsS: '#5f6c3a',
-  shoe: '#6b4630', frame: '#3a2a20', white: '#ffffff', mouthIn: '#4a1a2a', tongue: '#e8637a',
-  cube: '#f59a8c', cubeS: '#d97565', cubeT: '#fcc9be', brass: '#e0b04a', brassS: '#b98a2e',
-  wall: '#e8d9bd', wallS: '#d9c6a3', floor: '#b9824f', floorS: '#9a693c', door: '#35507f', doorS: '#27406a', trim: '#f6efe0', lamp: '#f7e7b0', gold: '#c99b3f',
+const P = { skin: '#e3b48c', skinS: '#c6946c', hair: '#3f2a20', hairS: '#2c1d17', sweater: '#c9963a', sweaterS: '#a67a2a', pants: '#6c7548', pantsS: '#545c37',
+  shoe: '#5e4030', frame: '#33261e', white: '#ffffff', mouthIn: '#4a1a2a', tongue: '#d9677a',
+  cube: '#eb9c90', cubeS: '#cf7a6c', cubeT: '#f6c6bb', brass: '#c9a24e', brassS: '#a47f34', key: '#c5c9cf', keyS: '#989ea8',
+  wall: '#ebe5d9', wallS: '#d8d0c0', floor: '#a47a52', floorS: '#8a6340', door: '#7b5539', doorS: '#644329', trim: '#f7f4ec', lamp: '#f6ecc8', gold: '#b8bcc3',
   glow: '#9ef0ff', glowRim: '#35c9e8', core: '#f4ffff',
-  cave: ['#102f3a', '#133844', '#16424f'], body: '#2b6170', bodyS: '#1f4b58', plug: '#4a9197', plugS: '#377579', hole: '#0c222b',
-  pin: '#f0c85a', pinS: '#c99a34', drv: '#9a8fe0', drvS: '#7669c4', spring: '#cfd6e4', coral: '#ff6b57' };
+  cave: ['#2a2420', '#322a25', '#3a312a'], body: '#9c7a38', bodyS: '#86672c', plug: '#c2a050', plugS: '#a3833c', hole: '#17120f',
+  pin: '#dcb95e', pinS: '#b8923c', drv: '#b3b9c2', drvS: '#8b929d', spring: '#d9dde3', coral: '#e8503c' };
 
 // ───────── פנים ─────────
 function eye(cx, cy, rx, ry, { lid = 0, look = [0, 0], pupil = 4.5, skin = P.skin, closed = false, lw = 6, jitter = 0 } = {}) {
@@ -41,8 +41,8 @@ function mouth(cx, cy, mw, { o = 0, w = 1, sm = 0, skew = 0, lw = 6, teeth = tru
 const sweat = (x, y, s = 1) => shape(spline([[x, y - 16 * s], [x + 9 * s, y + 4 * s], [x, y + 12 * s], [x - 9 * s, y + 4 * s]]), { fill: '#bfe9ff', lw: 5 });
 function curls(cx, cy, r, n, amp, ph = 0) { const p = []; for (let i = 0; i < n * 2; i++) { const a = ph + i / (n * 2) * TAU, rr_ = r + (i % 2 ? amp : -amp * .25); p.push([cx + Math.cos(a) * rr_, cy + Math.sin(a) * rr_ * .95]); } return spline(p, true, 5); }
 function keyProp(x, y, a, s = 1) { push(); translate(x, y); rotate(a); scale(s);
-  shape([[-8, 0], [8, 0], [8, 52], [16, 58], [8, 64], [8, 72], [18, 80], [8, 86], [8, 100], [0, 108], [-8, 100]], { fill: P.brass, lw: 5 });
-  shape(ell(0, -22, 26, 26, 24), { fill: P.brass, lw: 6 }); shape(ell(0, -26, 9, 9, 14), { fill: P.wall, lw: 4 }); pop(); }
+  shape([[-8, 0], [8, 0], [8, 52], [16, 58], [8, 64], [8, 72], [18, 80], [8, 86], [8, 100], [0, 108], [-8, 100]], { fill: P.key, lw: 5 });
+  shape(ell(0, -22, 26, 26, 24), { fill: P.key, lw: 6 }); shape(ell(0, -26, 9, 9, 14), { fill: P.wall, lw: 4 }); pop(); }
 
 // ───────── הבחור ─────────
 // מקור בכפות הרגליים, y למטה. pose: armR/armL יעדי כפות ידיים, look, lid, brow, o (פה), sm, panic, lean, squash, key
@@ -136,7 +136,7 @@ function hallway(t) {
   shape(noodle([LOCK[0], LOCK[1] - 80], [LOCK[0] + 96, LOCK[1] - 84], 6, 22, 20), { fill: P.brass, lw: 6 });
   shape(ell(LOCK[0], LOCK[1], 22, 22, 20), { fill: '#d8dbe2', lw: 6 }); shape([[LOCK[0] - 4, LOCK[1] - 6], [LOCK[0] + 4, LOCK[1] - 6], [LOCK[0] + 6, LOCK[1] + 12], [LOCK[0] - 6, LOCK[1] + 12]], { fill: INK, lw: 2 }); dot(LOCK[0], LOCK[1] - 6, 6);
   // מראה עגולה
-  shape(ell(150, 700, 110, 140, 40), { fill: P.gold, lw: 7 }); shape(ell(150, 700, 90, 120, 36), { fill: '#f3ead6', lw: 6, shade: () => fillOnly([[90, 570], [135, 570], [80, 830], [35, 830]], '#fffaf0', { boil: .3 }) });
+  shape(ell(150, 700, 110, 140, 40), { fill: P.doorS, lw: 7 }); shape(ell(150, 700, 90, 120, 36), { fill: '#f3ead6', lw: 6, shade: () => fillOnly([[90, 570], [135, 570], [80, 830], [35, 830]], '#fffaf0', { boil: .3 }) });
 }
 
 // ───────── עולם 2: בתוך המנעול ─────────
@@ -153,14 +153,14 @@ function inside(t, st) {
   // גוף המנעול מעל קו הגזירה, הגליל מתחתיו
   shape(rect(-400, -300, 1900, SL + 300), { fill: P.body, lw: 0, stroke: false, shade: () => { for (let k = 0; k < 9; k++) fillOnly([[k * 190 - 300, -300], [k * 190 - 240, -300], [k * 190 - 540, SL], [k * 190 - 600, SL]], P.bodyS, { boil: .3 }); } });
   shape(rect(-400, SL, 1900, 300), { fill: P.plug, lw: 0, stroke: false, shade: () => fillOnly(rect(-400, SL + 210, 1900, 100), P.plugS, { boil: .3 }) });
-  fillOnly(rect(-400, 1600, 1900, 500), P.plug, { boil: 0 }); stroke([[-400, 1600], [1500, 1600]], 7); stroke([[-400, SL + 300], [1500, SL + 300]], 7);
+  fillOnly(rect(-400, 1600, 1900, 500), P.plugS, { boil: 0 }); stroke([[-400, 1600], [1500, 1600]], 7); stroke([[-400, SL + 300], [1500, SL + 300]], 7);
   for (let i = 0; i < 5; i++) fillOnly(rect(PX[i] - PW / 2 - 8, -300, PW + 16, SL + 300 + 300), P.hole, { boil: 0 });
   // פינים וקפיצים
   for (let i = 0; i < 5; i++) {
     const yb = pinY(i, kx, bump), yj = yb - LKP[i], x0 = PX[i] - PW / 2, bad = wrong && i === 0;
     for (let k = 0; k < 9; k++) { const ya = yj - LDRV - k * (yj - LDRV + 140) / 9, yb2 = yj - LDRV - (k + 1) * (yj - LDRV + 140) / 9; stroke([[x0 + 6, ya], [x0 + PW - 6, (ya + yb2) / 2], [x0 + 6, yb2]], 7, { line: P.spring, boil: .6 }); }
     shape(rr(x0, yj - LDRV, PW, LDRV, 10), { fill: P.drv, lw: 7, shade: () => fillOnly(rect(x0 + PW * .62, yj - LDRV - 10, PW, LDRV + 20), P.drvS, { boil: .3 }) });
-    shape([[x0, yj], [x0 + PW, yj], [x0 + PW, yb - 34], [PX[i] + 14, yb], [PX[i] - 14, yb], [x0, yb - 34]], { fill: bad ? P.coral : P.pin, lw: 7, shade: () => fillOnly(rect(x0 + PW * .62, yj - 10, PW, LKP[i] + 20), bad ? '#d9483a' : P.pinS, { boil: .3 }) });
+    shape([[x0, yj], [x0 + PW, yj], [x0 + PW, yb - 34], [PX[i] + 14, yb], [PX[i] - 14, yb], [x0, yb - 34]], { fill: bad ? P.coral : P.pin, lw: 7, shade: () => fillOnly(rect(x0 + PW * .62, yj - 10, PW, LKP[i] + 20), bad ? '#bd3a2a' : P.pinS, { boil: .3 }) });
   }
   // קו הגזירה
   const aligned = flash > 0 && !wrong;
@@ -168,7 +168,7 @@ function inside(t, st) {
   // המפתח
   push(); translate(kx, 0);
   const top = []; for (let x = -500; x <= 1090; x += 6) top.push([x, keyTop(x, bump)]);
-  shape([...top, [1090, 1500], [1060, 1540], [-500, 1540]], { fill: P.brass, lw: 7, shade: () => { fillOnly(rect(-500, 1470, 1700, 90), P.brassS, { boil: .3 }); fillOnly(rect(-500, KT + 150, 1700, 16), P.brassS, { boil: .3 }); } });
+  shape([...top, [1090, 1500], [1060, 1540], [-500, 1540]], { fill: P.key, lw: 7, shade: () => { fillOnly(rect(-500, 1470, 1700, 90), P.keyS, { boil: .3 }); fillOnly(rect(-500, KT + 150, 1700, 16), P.keyS, { boil: .3 }); } });
   pop();
 }
 
