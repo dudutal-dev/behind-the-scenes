@@ -191,20 +191,23 @@ export const devicePress = t => (q12(t) >= PT.open - .1 && q12(t) < PT.open + .2
 // ───────── כתוביות ומיתוג ─────────
 const WHO = { GUY: P.sweater, CUBE: P.cube };
 function wrap(g, s, maxW) { const w = s.split(' '), out = []; let cur = ''; for (const x of w) { const n = cur ? cur + ' ' + x : x; if (g.measureText(n).width > maxW && cur) { out.push(cur); cur = x; } else cur = n; } out.push(cur); return out; }
+// In the app's feed the video fills a phone screen (cropped about 100 px on each side), and the title bar and tabs
+// cover its bottom fifth. So the subtitles sit near the top, like the rest of the series, and stay narrow.
+export const SUB_Y = 300, SUB_W = 740, BX = 150;
 export function subs(t) {
   const g = T.g, l = LINES.find(l => t >= AT[l.id] - .05 && t < Math.max(END[l.id] + .45, AT[l.id] + 1.3)); 
   g.setTransform(1, 0, 0, 1, 0, 0);
   // מיתוג קבוע בפינה
   g.font = '700 34px Heebo'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.lineJoin = 'round';
-  g.lineWidth = 8; g.strokeStyle = 'rgba(27,20,34,.55)'; g.strokeText('מאחורי הקלעים', W - 60, 92); g.fillStyle = '#fff'; g.fillText('מאחורי הקלעים', W - 60, 92);
-  g.beginPath(); g.arc(W - 60 - g.measureText('מאחורי הקלעים').width - 22, 94, 9, 0, TAU); g.fillStyle = P.glowRim; g.fill();
+  g.lineWidth = 8; g.strokeStyle = 'rgba(27,20,34,.55)'; g.strokeText('מאחורי הקלעים', W - BX, 92); g.fillStyle = '#fff'; g.fillText('מאחורי הקלעים', W - BX, 92);
+  g.beginPath(); g.arc(W - BX - g.measureText('מאחורי הקלעים').width - 22, 94, 9, 0, TAU); g.fillStyle = P.glowRim; g.fill();
   if (!l) return;
-  g.font = '800 56px Heebo'; g.textAlign = 'center';
-  const rows = wrap(g, l.text, 880), a = seg(t, AT[l.id] - .05, AT[l.id] + .08), y0 = 1640 - (rows.length - 1) * 70 + (1 - a) * 12;
+  g.font = '800 52px Heebo'; g.textAlign = 'center';
+  const rows = wrap(g, l.text, SUB_W), a = seg(t, AT[l.id] - .05, AT[l.id] + .08), y0 = SUB_Y + (1 - a) * 12;
   g.globalAlpha = a;
   const mw = Math.max(...rows.map(r => g.measureText(r).width));
-  g.fillStyle = 'rgba(27,20,34,.62)'; g.beginPath(); g.roundRect(W / 2 - mw / 2 - 40, y0 - 52, mw + 110, rows.length * 70 + 34, 30); g.fill();
-  rows.forEach((r, i) => { g.lineWidth = 10; g.strokeStyle = INK; g.strokeText(r, W / 2, y0 + i * 70); g.fillStyle = '#fff'; g.fillText(r, W / 2, y0 + i * 70); });
+  g.fillStyle = 'rgba(27,20,34,.62)'; g.beginPath(); g.roundRect(W / 2 - mw / 2 - 40, y0 - 50, mw + 110, rows.length * 66 + 34, 30); g.fill();
+  rows.forEach((r, i) => { g.lineWidth = 10; g.strokeStyle = INK; g.strokeText(r, W / 2, y0 + i * 66); g.fillStyle = '#fff'; g.fillText(r, W / 2, y0 + i * 66); });
   const w = g.measureText(rows[0]).width;
   g.beginPath(); g.arc(W / 2 + mw / 2 + 36, y0 + 2, 14, 0, TAU); g.fillStyle = WHO[l.who]; g.fill(); g.lineWidth = 6; g.stroke(); g.globalAlpha = 1;
 }
