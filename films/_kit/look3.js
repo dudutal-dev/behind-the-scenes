@@ -204,7 +204,7 @@ export function mouthShape(cx, cy, mw, o, sm) {
 export function drop(x, y, s = 1) { const d = smooth([[x, y - 16 * s], [x + 9 * s, y + 4 * s], [x, y + 12 * s], [x - 9 * s, y + 4 * s]]); form(d, '#bfe6ff', [x - 9 * s, y - 16 * s, x + 9 * s, y + 12 * s], { gloss: .6 }); }
 
 // ═════════ the cube ═════════
-export const CC = { front: '#f06a8c', top: '#ff9db5', side: '#c9406a', limb: '#d44f74', iris: '#2b1b2a', device: '#59636f' };
+export const CC = { front: '#ff7a12', top: '#ffab4a', side: '#d65a00', limb: '#e86a08', iris: '#2b1b14', device: '#59636f' };
 // local: feet at 0, body 210 wide, top face at about -296. p is the kit.cube() pose
 export function cube(x, y, s, face, p) {
   const { armR = [128, -96], armL = [-126, -96], look = [0, 0], lid = .46, o = 0, sm = -.1, sq = 0, lean = 0, blink = false, device = 0, press = 0 } = p;
@@ -224,7 +224,7 @@ export function cube(x, y, s, face, p) {
   form(top, C.top, [-96, -290, 136, -258], { lit: .2, dark: .05 });
   const g = T.g; apply();
   g.fillStyle = lin(-104, -262, 60, -40, [[0, tint(C.front, .18)], [.5, C.front], [1, shade(C.front, .14)]]); g.fill(front);
-  clip(front, () => { glow(-58, -220, 90, '#ffffff', .32); flat(rrect(-84, -252, 120, 12, 6), 'rgba(255,255,255,.35)'); glow(-40, -110, 26, '#ff4f6e', .25); glow(46, -110, 24, '#ff4f6e', .22); });
+  clip(front, () => { glow(-58, -220, 90, '#ffffff', .32); flat(rrect(-84, -252, 120, 12, 6), 'rgba(255,255,255,.35)'); glow(-40, -110, 26, '#ff3d1f', .25); glow(46, -110, 24, '#ff3d1f', .22); });
   line(front, shade(C.front, .4), px(2.4)); line(side, shade(C.side, .4), px(2.2)); line(top, shade(C.top, .45), px(2.2));
   // eyes
   for (const sx of [-1, 1]) {
@@ -237,9 +237,9 @@ export function cube(x, y, s, face, p) {
   }
   // mouth
   { const cx = 0, cy = -104, hw = 22;
-    if (o < .07) line(P2(q => { q.moveTo(cx - hw, cy - sm * 8); q.quadraticCurveTo(cx, cy + sm * 12, cx + hw, cy - sm * 8); }), '#6b1d33', 4.5);
+    if (o < .07) line(P2(q => { q.moveTo(cx - hw, cy - sm * 8); q.quadraticCurveTo(cx, cy + sm * 12, cx + hw, cy - sm * 8); }), '#6b2112', 4.5);
     else { const h = o * 40; const m = P2(q => { q.moveTo(cx - hw, cy - sm * 6); q.quadraticCurveTo(cx, cy - h * .2, cx + hw, cy - sm * 6); q.quadraticCurveTo(cx, cy + h, cx - hw, cy - sm * 6); });
-      flat(m, '#6b1d33'); clip(m, () => flat(ellipse(cx + 2, cy + h * .9, 13, h * .4), '#f18aa0')); line(m, '#4f1425', 2.5); } }
+      flat(m, '#6b2112'); clip(m, () => flat(ellipse(cx + 2, cy + h * .9, 13, h * .4), '#f08a7a')); line(m, '#4a160b', 2.5); } }
   // front arm + remote
   limb([[100, -150], [lerp(100, armR[0], .5) + 8, lerp(-150, armR[1], .5) + 8], armR], 26, C.limb);
   if (device > 0) { T.push(); T.translate(armR[0] + 6, armR[1] - 26); T.rotate(.15); T.scale(device);
