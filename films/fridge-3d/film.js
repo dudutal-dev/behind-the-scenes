@@ -1,5 +1,5 @@
 // איך עובד מקרר — תלת-ממד. המטבח, צלילה לתוך המקרר (הדמויות קטנות בין המוצרים), המדחס והסליל מאחור, והחזרה למטבח.
-import { THREE, K, setup, lights, M, MP, glow, box, add, group, shadows, lathe, TEX, makeGuy, makeCube, animate, makePortal, portalUpdate, cam, shoot, bodyPts, begin, go, camera, scene, pin } from './kit3d/kit3d.js';
+import { THREE, K, setup, lights, M, MP, glow, box, add, group, shadows, lathe, TEX, makeGuy, makeCube, animate, makePortal, portalUpdate, cam, shoot, bodyPts, walkPath, blendAngle, begin, go, camera, scene, pin } from './kit3d/kit3d.js';
 const { clamp, lerp, seg, eo, eio, ei, hash, TAU } = K;
 
 setup({ bg: '#e6ddd0' });
@@ -157,7 +157,7 @@ function puffAlong(s, a, b, ph, size, col, alpha = .8) {
 
 // ───────── kitchen ─────────
 const KIT = group(scene);
-add(KIT, new THREE.PlaneGeometry(14, 10), M('#ffffff', { map: TEX.wood([4, 3]), roughness: .42 }), 0, 0, 0, [-Math.PI / 2, 0, 0]);
+add(KIT, new THREE.PlaneGeometry(30, 30), M('#ffffff', { map: TEX.wood([9, 9]), roughness: .42 }), 0, 0, 0, [-Math.PI / 2, 0, 0]);
 add(KIT, new THREE.PlaneGeometry(14, 5), M('#ece4d6', { roughness: .9 }), 0, 2.5, -1.2);
 add(KIT, new THREE.PlaneGeometry(4.2, .9), M('#ffffff', { map: TEX.tiles([10, 2]), roughness: .15 }), -2.3, 1.38, -1.19);
 add(KIT, box(14, .1, .03, .01), M('#f4f1ea'), 0, .05, -1.18);
@@ -185,7 +185,7 @@ add(thermo, new THREE.SphereGeometry(.016, 16, 12), M('#e0262a'), 0, -.13, .017)
 const tFace = [24, 25, 26, 27].map(v => L('#f6f6f2', '#1b1422', `${v}°`, 256, 128, null, .6));
 const thermoLabel = add(thermo, new THREE.PlaneGeometry(.11, .055), M('#fff', { map: tFace[0] }), 0, .155, .014);
 const KF = fridge(KIT, { s: 1, door: true });
-KF.F.position.set(.45, 0, -.76);
+KF.F.position.set(.47, 0, -.78); KF.F.scale.setScalar(1.08);   // a real fridge-freezer: 1.94 m, taller than the guy (1.76 m)
 
 // ───────── inside world: the same fridge, eight times bigger ─────────
 const IX = 60, S8 = 8;
@@ -206,10 +206,10 @@ const sweat = puffs(scene, 6, false);
 
 // ───────── shots ─────────
 const V = (p, at, fov = 36) => ({ p, at, fov });
-const portalPos = [.45, 1.12, -.36];
+const portalPos = [.47, 1.2, -.38];
 const both = () => [...bodyPts(G), ...bodyPts(C)];
-const FR = [[.1, 0, -.42], [.8, 0, -.42], [.1, 1.8, -.42], [.8, 1.8, -.42]];
-const doorTip = t => KF.doorPivot.rotation.y > .3 ? [[1.08, 1.25, .25], [1.08, .1, .25]] : [];
+const FR = [[.09, 0, -.42], [.85, 0, -.42], [.09, 1.95, -.42], [.85, 1.95, -.42]];
+const doorTip = t => KF.doorPivot.rotation.y > .3 ? [[1.13, 1.33, .28], [1.13, .1, .28]] : [];
 const SHOTS = [
   [0, { fit: t => [...both(), ...FR, ...doorTip(t)], dir: [0, .07], fov: 34 }],
   [AT.c1 - .15, { fit: both, dir: [-.12, .05], fov: 34 }],
@@ -251,17 +251,18 @@ function render(t) {
     const op = back ? open2 : open1;
     KF.doorPivot.rotation.y = op * 1.85; KF.lamp.intensity = op * 1.6;
     // guy: walks in, reaches for the handle, then turns to the cube
-    const gx = back ? lerp(-.55, -.18, eio(seg(t, AT.g4 - .3, AT.g4 + .4))) : lerp(-.6, -.2, eio(seg(t, .1, 1.3)));
-    const walking = back ? (t > AT.g4 - .3 && t < AT.g4 + .4) : t < 1.3;
-    G.root.position.set(gx, 0, back ? .05 : 0);
-    G.root.rotation.y = t < AT.g1 + 2.6 || (back && t < AT.g4 + 1.3) ? .45 : K.talking('CUBE', t) ? -.55 : .1;
+    const gw = back ? walkPath(t, [[AT.g4 - .6, [-.75, .35]], [AT.g4 + .5, [-.2, .05]]]) : walkPath(t, [[0, [-1.55, .45]], [1.7, [-.22, 0]]]);
+    G.root.position.set(gw.x, 0, gw.z);
+    const gFace = t < AT.g1 + 2.6 || (back && t < AT.g4 + 1.3) ? .45 : K.talking('CUBE', t) ? -.55 : .1;
+    G.root.rotation.y = blendAngle(gFace, gw.heading, gw.moving ? clamp(gw.walk * 1.5, 0, 1) : 0);
     const reach = back ? seg(t, AT.g4 + .1, AT.g4 + .45) * (1 - seg(t, AT.g4 + 1.2, AT.g4 + 1.5)) : seg(t, AT.g1 + 1.1, AT.g1 + 1.5) * (1 - seg(t, AT.g1 + 2.5, AT.g1 + 2.9));
     const panic = back && t >= AT.g5 - .1 && t < AT.c7 + .5;
     animate(G, t, { mood: panic ? 'panic' : back && t >= AT.c7 ? 'calm' : !back && t < AT.c1 ? 'proud' : t >= AT.c1 && t < PT.open ? 'surprised' : K.talking('GUY', t) ? 'curious' : 'neutral',
-      walk: walking ? 1.6 : 0, reach, panic, look: K.talking('CUBE', t) ? [-.6, -.3] : [.3, 0] });
+      walk: gw.walk, dist: gw.dist, reach, panic, look: K.talking('CUBE', t) ? [-.6, -.3] : [.3, 0] });
     // cube: walks in, then presses the remote to open the portal
-    C.root.position.set(lerp(-1.02, -.82, eio(seg(t, .3, 1.5))), 0, .4); C.root.rotation.y = K.talking('GUY', t) ? .55 : .2;
-    animate(C, t, { mood: back ? (t >= AT.c7 ? 'smug' : 'explain') : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: back ? 0 : K.deviceOut(t), press: K.devicePress(t), walk: t < 1.5 ? 2 : 0, look: [.6, .3] });
+    const cw = walkPath(t, [[.3, [-1.5, .75]], [2.0, [-.82, .42]]], .5);
+    C.root.position.set(cw.x, 0, cw.z); C.root.rotation.y = blendAngle(K.talking('GUY', t) ? .55 : .2, cw.heading, cw.moving ? clamp(cw.walk * 1.5, 0, 1) : 0);
+    animate(C, t, { mood: back ? (t >= AT.c7 ? 'smug' : 'explain') : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: back ? 0 : K.deviceOut(t), press: K.devicePress(t), walk: cw.walk, dist: cw.dist, look: [.6, .3] });
     portalUpdate(POR, t, portalPos, .26);
     // the room warms: thermometer column and number
     const warm = back ? seg(t, AT.c6 + .5, AT.c6 + 5.5) : 0;

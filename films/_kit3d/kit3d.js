@@ -14,7 +14,7 @@ export let renderer, scene, camera, pmrem;
 export function setup({ bg = '#e9e2d6', env = .55, exposure = 1.05, fog = null } = {}) {
   renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c3'), antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.localClippingEnabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposure; renderer.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene(); scene.background = new THREE.Color(bg); if (fog) scene.fog = new THREE.Fog(fog[0], fog[1], fog[2]);
   pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = env;
@@ -107,57 +107,58 @@ const GMOOD = { neutral: { brow: 0, open: .85, smile: .35 }, proud: { brow: .15,
   surprised: { brow: .7, open: 1.1, smile: 0, mo: .5 }, panic: { brow: .9, open: 1.1, smile: -.6, mo: .35, browIn: .5 }, calm: { brow: 0, open: .7, smile: .45 }, happy: { brow: .3, open: .9, smile: 1 } };
 const CMOOD = { deadpan: { open: .5, smile: 0, brow: 0 }, explain: { open: .8, smile: .3, brow: .2 }, smug: { open: .45, smile: .6, brow: -.1 }, surprised: { open: 1.1, smile: 0, mo: .4, brow: .6 }, happy: { open: .9, smile: .9, brow: .3 } };
 
+// The guy: a real adult, 1.76 m and about 6.5 heads tall (a stylised face, but body proportions like a real person),
+// so he reads correctly next to real furniture: a 1.9 m fridge is taller than him, a toilet seat reaches his knee.
 export function makeGuy() {
   const root = new THREE.Group(); root.name = 'GUY';
-  const skin = M(skinC, { roughness: .5 }), knitBump = TEX.knit([5, 4]);
-  const sweater = M('#c98c24', { roughness: .9, bumpMap: knitBump, bumpScale: 2.2 }), pants = M('#6a7343', { roughness: .85 }), shoe = M('#5b3a25', { roughness: .45 });
+  const skin = MP(skinC, { roughness: .55, sheen: .4, sheenColor: '#ffd9c4' }), knitBump = TEX.knit([5, 4]);
+  const sweater = M('#c98c24', { roughness: .9, bumpMap: knitBump, bumpScale: 2.2 }), pants = M('#5f6a3e', { roughness: .85 }), shoe = M('#5b3a25', { roughness: .45 });
   const hair = M('#3a2316', { roughness: .65, bumpMap: TEX.noise([3, 3], 60), bumpScale: 1.5 });
-  const hips = group(root, 0, .78, 0);
+  const HIP = .906, hips = group(root, 0, HIP, 0);
   const legs = [];
-  for (const sx of [-1, 1]) { const hip = group(hips, sx * .095, 0, 0);
-    add(hip, new THREE.CapsuleGeometry(.075, .3, 8, 16), pants, 0, -.2, 0);
-    const knee = group(hip, 0, -.38, 0); add(knee, new THREE.CapsuleGeometry(.068, .28, 8, 16), pants, 0, -.17, 0);
-    add(knee, new THREE.CylinderGeometry(.072, .075, .04, 20), pants, 0, -.33, 0);
-    const foot = group(knee, 0, -.36, 0); add(foot, box(.12, .08, .25, .04, 4), shoe, 0, -.02, .05); add(foot, box(.125, .02, .26, .01), M('#2a1d14', { roughness: .8 }), 0, -.065, .05);
+  for (const sx of [-1, 1]) { const hip = group(hips, sx * .088, 0, 0);
+    add(hip, new THREE.CapsuleGeometry(.068, .3, 8, 16), pants, 0, -.2, 0);
+    const knee = group(hip, 0, -.42, 0); add(knee, new THREE.CapsuleGeometry(.056, .3, 8, 16), pants, 0, -.19, 0);
+    add(knee, new THREE.CylinderGeometry(.06, .064, .05, 20), pants, 0, -.36, 0);
+    const foot = group(knee, 0, -.41, 0);
+    add(foot, box(.095, .075, .25, .035, 4), shoe, 0, -.035, .055); add(foot, box(.1, .016, .26, .008), M('#2a1d14', { roughness: .8 }), 0, -.068, .055);
     legs.push({ hip, knee, foot }); }
-  const chest = group(hips, 0, .02, 0);
-  // sweater body: a lathe with shoulders and a little belly
-  const torso = add(chest, lathe([[0, 0], [.17, .0], [.19, .06], [.2, .2], [.195, .36], [.18, .46], [.12, .52], [.06, .54], [0, .54]], 48), sweater, 0, 0, 0, [0, 0, 0], [1, 1, .78]);
-  add(chest, new THREE.TorusGeometry(.065, .022, 12, 32), sweater, 0, .54, 0, [Math.PI / 2, 0, 0]);
-  add(chest, new THREE.TorusGeometry(.175, .03, 12, 40), sweater, 0, .01, 0, [Math.PI / 2, 0, 0], [1, .78, 1]);   // hem
-  add(chest, new THREE.CylinderGeometry(.05, .058, .08, 20), skin, 0, .58, 0);                                       // neck
+  const chest = group(hips, 0, .0, 0);
+  add(chest, lathe([[0, -.03], [.155, -.03], [.165, .04], [.158, .18], [.168, .31], [.195, .41], [.2, .44], [.16, .49], [.07, .52], [0, .52]], 48), sweater, 0, 0, 0, [0, 0, 0], [1, 1, .64]);
+  add(chest, new THREE.TorusGeometry(.155, .022, 12, 40), sweater, 0, -.02, 0, [Math.PI / 2, 0, 0], [1, .64, 1]);   // hem
+  add(chest, new THREE.TorusGeometry(.05, .016, 12, 32), sweater, 0, .515, 0, [Math.PI / 2, 0, 0]);                 // collar
+  add(chest, new THREE.CylinderGeometry(.042, .048, .09, 20), skin, 0, .55, 0);                                       // neck
   const arms = [];
-  for (const sx of [-1, 1]) { const sh = group(chest, sx * .2, .45, 0);
-    add(sh, new THREE.SphereGeometry(.065, 20, 16), sweater, 0, 0, 0);
-    add(sh, new THREE.CapsuleGeometry(.056, .2, 8, 16), sweater, 0, -.13, 0);
-    const el = group(sh, 0, -.27, 0); add(el, new THREE.CapsuleGeometry(.05, .18, 8, 16), sweater, 0, -.11, 0);
-    add(el, new THREE.TorusGeometry(.048, .016, 10, 24), sweater, 0, -.22, 0, [Math.PI / 2, 0, 0]);
-    const hand = group(el, 0, -.27, 0);
-    add(hand, new THREE.SphereGeometry(.05, 20, 16), skin, 0, -.01, 0, [0, 0, 0], [1, 1.1, .75]);
-    add(hand, new THREE.CapsuleGeometry(.016, .04, 6, 10), skin, -sx * .045, .0, .02, [0, 0, sx * .7]);
-    for (let f = 0; f < 4; f++) add(hand, new THREE.CapsuleGeometry(.013, .035, 6, 10), skin, -.03 + f * .02, -.06, .01);
+  for (const sx of [-1, 1]) { const sh = group(chest, sx * .2, .44, 0);
+    add(sh, new THREE.SphereGeometry(.056, 20, 16), sweater, 0, 0, 0);
+    add(sh, new THREE.CapsuleGeometry(.048, .22, 8, 16), sweater, 0, -.14, 0);
+    const el = group(sh, 0, -.3, 0); add(el, new THREE.CapsuleGeometry(.042, .2, 8, 16), sweater, 0, -.12, 0);
+    add(el, new THREE.TorusGeometry(.04, .013, 10, 24), sweater, 0, -.24, 0, [Math.PI / 2, 0, 0]);
+    const hand = group(el, 0, -.28, 0);
+    add(hand, new THREE.SphereGeometry(.04, 20, 16), skin, 0, -.01, 0, [0, 0, 0], [.85, 1.15, .6]);
+    add(hand, new THREE.CapsuleGeometry(.012, .035, 6, 10), skin, -sx * .035, -.005, .018, [0, 0, sx * .6]);
+    for (let f = 0; f < 4; f++) add(hand, new THREE.CapsuleGeometry(.0105, .04, 6, 10), skin, -.024 + f * .016, -.058 - (f === 1 || f === 2 ? .005 : 0), .004);
     arms.push({ sh, el, hand, sx }); }
-  // head
-  const neckTop = group(chest, 0, .62, 0), head = group(neckTop, 0, .2, 0);
-  add(head, new THREE.SphereGeometry(.2, 48, 40), skin, 0, 0, 0, [0, 0, 0], [1, 1.08, .97]);
-  add(head, new THREE.SphereGeometry(.1, 24, 18), skin, 0, -.1, .06, [0, 0, 0], [1.2, .8, 1]);                       // jaw/cheeks
-  for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.045, 20, 16), M(skinS, { roughness: .5 }), sx * .195, -.01, -.01, [0, 0, 0], [.5, 1, .8]);   // ears
-  add(head, new THREE.SphereGeometry(.03, 20, 16), M(skinS, { roughness: .45 }), 0, -.045, .2, [0, 0, 0], [1, .9, 1]);  // nose
-  // curly hair: a cap plus rings of curls
-  add(head, new THREE.SphereGeometry(.205, 40, 30, 0, TAU, 0, Math.PI * .42), hair, 0, .02, -.01, [-.45, 0, 0], [1.04, 1.08, 1.02]);
-  for (let i = 0; i < 60; i++) { const a = rnd() * TAU, b = rnd() * 1.45; if (Math.cos(a) > .55 && b > .75) continue;   // keep the forehead clear
-    const r = .21 + rnd() * .02; add(head, new THREE.IcosahedronGeometry(.05 + rnd() * .025, 2), hair, Math.sin(b) * Math.sin(a) * r, Math.cos(b) * r * 1.02 + .03, Math.sin(b) * Math.cos(a) * r * .95 - .02); }
-  const eyes = [-1, 1].map(sx => eyeRig(head, sx * .075, .02, .165, .052, { skin: M(skinC, { roughness: .5 }).color }));
+  // head (radius .115): centre 1.6 m, top of the hair 1.76 m
+  const neckTop = group(chest, 0, .58, 0), head = group(neckTop, 0, .12, 0);
+  add(head, new THREE.SphereGeometry(.115, 48, 40), skin, 0, 0, 0, [0, 0, 0], [.95, 1.12, 1.02]);
+  add(head, new THREE.SphereGeometry(.072, 28, 20), skin, 0, -.06, .03, [0, 0, 0], [1.08, .86, 1]);                  // jaw and cheeks
+  for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.026, 20, 16), MP(skinS, { roughness: .5 }), sx * .108, -.005, -.005, [0, 0, 0], [.5, 1, .8]);
+  add(head, new THREE.SphereGeometry(.019, 20, 16), MP(skinS, { roughness: .45 }), 0, -.028, .118, [0, 0, 0], [1, 1, 1.05]);   // nose
+  add(head, new THREE.SphereGeometry(.118, 40, 30, 0, TAU, 0, Math.PI * .42), hair, 0, .012, -.006, [-.45, 0, 0], [1.0, 1.12, 1.04]);
+  for (let i = 0; i < 70; i++) { const a = rnd() * TAU, b = rnd() * 1.45; if (Math.cos(a) > .5 && b > .72) continue;
+    const r = .122 + rnd() * .012; add(head, new THREE.IcosahedronGeometry(.028 + rnd() * .016, 2), hair, Math.sin(b) * Math.sin(a) * r * .97, Math.cos(b) * r * 1.1 + .02, Math.sin(b) * Math.cos(a) * r - .012); }
+  const eyes = [-1, 1].map(sx => eyeRig(head, sx * .042, .014, .098, .026, {}));
   eyes.forEach(E => { E.up.children[0].material = skin; E.lo.children[0].material = skin; });
-  // glasses
-  const frame = M('#2b1f19', { roughness: .3, metalness: .2 }), lens = MP('#ffffff', { transparent: true, opacity: .12, roughness: 0, clearcoat: 1 });
-  for (const sx of [-1, 1]) { add(head, new THREE.TorusGeometry(.068, .009, 12, 40), frame, sx * .078, .02, .205); add(head, new THREE.CircleGeometry(.066, 32), lens, sx * .078, .02, .204);
-    add(head, new THREE.CylinderGeometry(.006, .006, .17, 8), frame, sx * .172, .03, .12, [Math.PI / 2, 0, 0]); }
-  add(head, new THREE.CylinderGeometry(.006, .006, .03, 8), frame, 0, .035, .21, [0, 0, Math.PI / 2]);
-  const brows = [-1, 1].map(sx => add(head, new THREE.CapsuleGeometry(.011, .05, 6, 10), M('#2b1a10', { roughness: .7 }), sx * .078, .112, .172, [0, 0, Math.PI / 2]));
-  const mouth = mouthRig(head, 0, -.105, .19, .085, {});
+  const frame = M('#2b1f19', { roughness: .3, metalness: .2 }), lens = MP('#ffffff', { transparent: true, opacity: .1, roughness: 0, clearcoat: 1 });
+  for (const sx of [-1, 1]) { add(head, new THREE.TorusGeometry(.036, .0048, 12, 40), frame, sx * .043, .014, .127); add(head, new THREE.CircleGeometry(.035, 32), lens, sx * .043, .014, .126);
+    add(head, new THREE.CylinderGeometry(.0035, .0035, .11, 8), frame, sx * .1, .02, .072, [Math.PI / 2, 0, 0]); }
+  add(head, new THREE.CylinderGeometry(.0035, .0035, .016, 8), frame, 0, .02, .13, [0, 0, Math.PI / 2]);
+  const browY = .058;
+  const brows = [-1, 1].map(sx => add(head, new THREE.CapsuleGeometry(.0058, .028, 6, 10), M('#2b1a10', { roughness: .7 }), sx * .043, browY, .106, [0, 0, Math.PI / 2]));
+  const mouth = mouthRig(head, 0, -.062, .104, .042, {});
   shadows(root);
-  return { root, hips, chest, head, neckTop, legs, arms, eyes, brows, mouth, who: 'GUY', H: 1.62 };
+  return { root, hips, HIP, chest, head, neckTop, legs, arms, eyes, brows, browY, mouth, who: 'GUY', H: 1.76 };
 }
 export function makeCube({ color = '#ef8576', lid = '#f8c4b8' } = {}) {
   const root = new THREE.Group(); root.name = 'CUBE';
@@ -187,7 +188,7 @@ export function animate(C, t, o = {}) {
   // eyes, brows, mouth
   const open = blink ? 0 : md.open ?? .9;
   C.eyes.forEach(E => setEye(E, { open, lower: C.who === 'CUBE' ? .15 : .05, look: o.look || [0, 0] }));
-  C.brows.forEach((b, i) => { const s = i ? 1 : -1; b.position.y = (C.who === 'GUY' ? .112 : .32) + (md.brow || 0) * .025; b.rotation.z = Math.PI / 2 + s * ((md.browIn || 0) * .35 - (md.brow || 0) * .1); });
+  C.brows.forEach((b, i) => { const s = i ? 1 : -1; b.position.y = (C.who === 'GUY' ? C.browY : .32) + (md.brow || 0) * (C.who === 'GUY' ? .012 : .025); b.rotation.z = Math.PI / 2 + s * ((md.browIn || 0) * .35 - (md.brow || 0) * .1); });
   setMouth(C.mouth, { o: Math.max(talk, md.mo || 0), smile: md.smile ?? .3, wide: 1 });
   if (C.who === 'GUY') {
     C.chest.scale.set(1, 1 + br * .006, 1);
@@ -200,14 +201,31 @@ export function animate(C, t, o = {}) {
     R.sh.rotation.set(0, 0, .12 + br * .01); R.el.rotation.set(-.15, 0, 0);
     if (o.wave) { const w = Math.sin(t * 9); L.sh.rotation.set(0, 0, -2.6); L.el.rotation.set(0, 0, -.4 + w * .35); }
     if (o.panic) { L.sh.rotation.set(0, 0, -2.4); R.sh.rotation.set(0, 0, 2.4); L.el.rotation.set(0, 0, -.6); R.el.rotation.set(0, 0, .6); }
+    if (o.cheer) { const w = Math.sin(t * 8) * .15; L.sh.rotation.set(0, 0, -2.7 + w); R.sh.rotation.set(0, 0, 2.7 - w); L.el.rotation.set(0, 0, -.3); R.el.rotation.set(0, 0, .3); }
+    if (o.nose) { const r = clamp(o.nose, 0, 1); L.sh.rotation.set(-1.25 * r, 0, -.15 - .35 * r); L.el.rotation.set(-2.1 * r, 0, .5 * r); C.head.rotation.x += .12 * r; C.head.rotation.y += -.25 * r; }
+    if (o.press) { const r = clamp(o.press, 0, 1); R.sh.rotation.set(-1.0 * r, 0, .12 + .15 * r); R.el.rotation.set(-.5 * r, 0, 0); }
+    if (o.lean) { C.chest.rotation.x = o.lean * .35; C.head.rotation.x += o.lean * .3; }
+    else C.chest.rotation.x = 0;
     if (o.reach) { const r = clamp(o.reach, 0, 1); R.sh.rotation.set(-.9 * r, 0, .12 + .5 * r); R.el.rotation.set(-.3 * r, 0, 0); }
     if (o.point) { L.sh.rotation.set(-1.2, 0, -.5); L.el.rotation.set(-.15, 0, 0); }
     if (o.handsHips) { L.sh.rotation.set(0, 0, -.55); L.el.rotation.set(0, 0, 1.6); R.sh.rotation.set(0, 0, .55); R.el.rotation.set(0, 0, -1.6); }
-    // walk cycle
-    const wk = o.walk ? Math.sin(t * TAU * o.walk) : 0;
-    C.legs.forEach((l, i) => { const s = i ? -1 : 1; l.hip.rotation.x = wk * .45 * s; l.knee.rotation.x = Math.max(0, -wk * s) * .7; });
-    C.hips.position.y = .78 + (o.walk ? Math.abs(Math.cos(t * TAU * o.walk)) * .02 : 0);
-    if (o.walk && !o.wave) { L.sh.rotation.x = -wk * .35; R.sh.rotation.x = wk * .35; }
+    // walk: phase from the distance actually travelled (o.dist, metres), so the planted foot does not slide.
+    // o.walk (0..1) is how much of the gait is on; 1.3 m per full cycle (two steps), like an adult at an easy pace.
+    const wa = clamp(o.walk || 0, 0, 1), ph = (o.dist || 0) / 1.3 * TAU;
+    C.legs.forEach((l, i) => { const p = ph + (i ? Math.PI : 0);
+      const swing = Math.cos(p);                                     // > 0 while this leg travels forward
+      l.hip.rotation.x = -Math.sin(p) * .42 * wa;
+      l.knee.rotation.x = wa * (Math.max(0, swing) * 1.05 + .08);
+      l.foot.rotation.x = -(l.hip.rotation.x + l.knee.rotation.x) * .85 + wa * (Math.sin(p) > .7 ? -.15 : 0); });
+    C.hips.position.y = C.HIP - wa * (.012 + .022 * Math.abs(Math.cos(ph)));   // lowest at heel strike, highest passing over the foot
+    C.hips.rotation.y = Math.sin(ph) * .09 * wa; C.chest.rotation.y = -Math.sin(ph) * .11 * wa;
+    C.hips.rotation.z = Math.cos(ph) * .025 * wa;
+    if (wa > 0 && !o.wave && !o.point && !o.panic && !o.cheer && !o.reach && !o.nose) {
+      L.sh.rotation.x = lerp(L.sh.rotation.x, Math.sin(ph) * .4, wa); R.sh.rotation.x = lerp(R.sh.rotation.x, -Math.sin(ph) * .4, wa);
+      L.el.rotation.x = lerp(L.el.rotation.x, -.25 - Math.max(0, -Math.sin(ph)) * .35, wa); R.el.rotation.x = lerp(R.el.rotation.x, -.25 - Math.max(0, Math.sin(ph)) * .35, wa);
+      L.sh.rotation.z = lerp(L.sh.rotation.z, -.08, wa); R.sh.rotation.z = lerp(R.sh.rotation.z, .08, wa); }
+    // idle weight shift when standing
+    if (wa < 1) { const w = (1 - wa) * Math.sin(t * .55); C.hips.position.x = w * .012; C.hips.rotation.z += w * .015; C.legs[0].hip.rotation.z = -w * .02; C.legs[1].hip.rotation.z = -w * .02; }
   } else {
     C.bodyG.position.y = .12 + Math.abs(br) * .004 + (isTalking ? Math.abs(Math.sin(t * 7)) * .006 : 0);
     C.bodyG.rotation.z = isTalking ? Math.sin(t * 3.3) * .03 : Math.sin(t * .8) * .01;
@@ -216,10 +234,26 @@ export function animate(C, t, o = {}) {
     L.sh.rotation.set(0, 0, -.25 - (isTalking ? Math.sin(t * 3.5) * .3 + .3 : 0));
     R.sh.rotation.set(-dev * 1.1, 0, .25 - dev * .2); C.remote.visible = dev > .05;
     C.btn.material.emissiveIntensity = o.press ? 4 : 1.2;
-    const wk = o.walk ? Math.sin(t * TAU * o.walk) : 0;
-    C.legs.forEach((l, i) => { l.hip.rotation.x = wk * .5 * (i ? -1 : 1); });
+    // waddle: short legs, 0.32 m per cycle, the box rocks side to side and bobs
+    const wa = clamp(o.walk || 0, 0, 1), ph = (o.dist || 0) / .32 * TAU;
+    C.legs.forEach((l, i) => { l.hip.rotation.x = -Math.sin(ph + (i ? Math.PI : 0)) * .65 * wa; });
+    C.bodyG.rotation.z += Math.sin(ph) * .07 * wa; C.bodyG.position.y += Math.abs(Math.cos(ph)) * .018 * wa;
   }
 }
+
+// ───────── moving a character along a path ─────────
+// keys: [[t, [x, z]], ...]. Eases in and out of each leg. Returns position, distance walked so far, how much it is walking (0..1, from speed)
+// and the heading (radians, for root.rotation.y). Feed dist and walk into animate() so the feet stay planted.
+export function walkPath(t, keys, pace = 1.1) {
+  const at = tt => { let i = keys.length - 1; while (i > 0 && tt < keys[i][0]) i--; const a = keys[i], b = keys[i + 1];
+    if (!b) return { p: a[1], d: dsum(keys.length - 1) }; const u = eio(seg(tt, a[0], b[0])); const p = [lerp(a[1][0], b[1][0], u), lerp(a[1][1], b[1][1], u)];
+    return { p, d: dsum(i) + Math.hypot(p[0] - a[1][0], p[1] - a[1][1]) }; };
+  const dsum = n => { let d = 0; for (let i = 0; i < n; i++) d += Math.hypot(keys[i + 1][1][0] - keys[i][1][0], keys[i + 1][1][1] - keys[i][1][1]); return d; };
+  const A = at(t), B = at(t + .06), Z = at(t - .06), v = Math.hypot(B.p[0] - Z.p[0], B.p[1] - Z.p[1]) / .12;
+  return { x: A.p[0], z: A.p[1], dist: A.d, walk: clamp(v / (pace * .55), 0, 1), heading: Math.atan2(B.p[0] - Z.p[0], B.p[1] - Z.p[1]), moving: v > .05 };
+}
+// turn smoothly from one facing to another (shortest way)
+export const blendAngle = (a, b, k) => { let d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI; return a + d * k; };
 
 // ───────── the portal: a glowing ring with a swirling disc, opened on an object ─────────
 export function makePortal() {
@@ -280,7 +314,7 @@ export function fit(pts, { dir = [0, .06], fov = 34, safe = SAFE, zoom = 1 } = {
 }
 // world points around a character (feet to above the head, arms out), for fit()
 export function bodyPts(C, { up = 0 } = {}) {
-  const [w, h, z] = C.who === 'GUY' ? [.32, 1.98 + up, .22] : [.3, .6 + up, .26];
+  const [w, h, z] = C.who === 'GUY' ? [.3, 1.78 + up, .2] : [.3, .6 + up, .26];   // local units (before the root's scale)
   C.root.updateWorldMatrix(true, false); const out = [];
   for (const x of [-w, w]) for (const y of [0, h]) for (const zz of [-z, z]) out.push(_q.set(x, y, zz).applyMatrix4(C.root.matrixWorld).toArray());
   return out;
