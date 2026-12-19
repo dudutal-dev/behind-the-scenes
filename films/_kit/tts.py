@@ -4,10 +4,19 @@ import json, sys, os, base64, subprocess, urllib.request
 import numpy as np, soundfile as sf
 VOICES = {"GUY": "PBHwEnXdzx0yfhIO2UCH", "CUBE": "s0T0DT6EAPeX57MQpn3I"}
 PITCH = {"GUY": 1.0, "CUBE": 1.17}
+# Delivery: the cube explains like a warm teacher; the guy asks real questions and plays his lines for laughs.
+# A line can set its own "tone" (a v3 audio tag text) to override this; its own [tags] in "say" are kept after it.
+TONE = {"CUBE": "like a warm, patient teacher, explaining clearly", "GUY_Q": "genuinely curious, asking a real question", "GUY": "playful, funny, comically overconfident"}
+STAB = {"GUY": 0.0, "CUBE": 0.5}
+def tone(l):
+    if "tone" in l: return l["tone"]
+    if l["who"] == "CUBE": return TONE["CUBE"]
+    return TONE["GUY_Q"] if "?" in l["text"] else TONE["GUY"]
 D = sys.argv[1]; lines = json.load(open(f"{D}/lines.json")); out = f"{D}/voice"; os.makedirs(out, exist_ok=True); only = set(sys.argv[2:])
 for l in lines:
     if only and l["id"] not in only: continue
-    body = {"text": l.get("say") or l["text"], "model_id": "eleven_v3", "language_code": "he", "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}}
+    tn = tone(l); txt = l.get("say") or l["text"]
+    body = {"text": (f"[{tn}] " if tn else "") + txt, "model_id": "eleven_v3", "language_code": "he", "voice_settings": {"stability": STAB[l["who"]], "similarity_boost": 0.8}}
     h = {"Content-Type": "application/json", "xi-api-key": os.environ.get("XI_API_KEY", "dummy")}
     req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICES[l['who']]}?output_format=mp3_44100_128", data=json.dumps(body).encode(), headers=h, method="POST")
     open(f"{out}/{l['id']}.mp3", "wb").write(urllib.request.urlopen(req, timeout=120).read())
