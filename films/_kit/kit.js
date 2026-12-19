@@ -131,7 +131,7 @@ export const lineAt = t => LINES.find(l => t >= AT[l.id] && t < END[l.id]);
 // mood: proud | neutral | curious | surprised | panic | calm | happy.  כל ערך אפשר לדרוס דרך o.
 const GMOOD = { proud: { lid: .22, brow: .8, sm: .9 }, neutral: { lid: .12, brow: .2, sm: .3 }, curious: { lid: .05, brow: .7, sm: .1, look: [.5, -.7] },
   surprised: { lid: 0, brow: 1, sm: -.3, panic: .3 }, panic: { lid: 0, brow: 1, sm: -.8, panic: 1, w: 1.15 }, calm: { lid: .3, brow: -.1, sm: -.3 }, happy: { lid: .15, brow: .6, sm: 1 } };
-export function GUY(x, y, s, face, t, o = {}) {
+function GUY_(x, y, s, face, t, o = {}) {
   if (o.shadow !== false) groundShadow(x, y, 120 * s);
   const q = q12(t), m = { ...GMOOD[o.mood || 'neutral'] }, tk = talking('GUY', t);
   let armR = [96, -250 + Math.sin(q * 3) * 3], armL = [-92, -250];
@@ -142,7 +142,7 @@ export function GUY(x, y, s, face, t, o = {}) {
   guy(x, y, s, face, { armR, armL, look: [.4, -.2], blink: blinkAt(t, 1.3 + x * .001) && (m.panic || 0) < .5, t, sq: .012 * Math.sin(q * 4 + 1), ...m, o: mouthOf('GUY', t), ...o });
 }
 const CMOOD = { deadpan: { lid: .46, sm: -.1 }, explain: { lid: .32, sm: 0 }, smug: { lid: .5, sm: .3 }, surprised: { lid: 0, sm: -.4 }, happy: { lid: .2, sm: .6 } };
-export function CUBE(x, y, s, face, t, o = {}) {
+function CUBE_(x, y, s, face, t, o = {}) {
   if (o.shadow !== false) groundShadow(x, y, 135 * s);
   const q = q12(t), m = { ...CMOOD[o.mood || 'deadpan'] }, tk = talking('CUBE', t);
   let armR = [128, -96 + Math.sin(q * 3) * 3];
@@ -154,6 +154,10 @@ export function CUBE(x, y, s, face, t, o = {}) {
 // ───────── מצלמה ─────────
 // shots: [[t0, [x, y, z], [x, y, z], ease?]] כל שוט נמשך עד תחילת הבא. ease: 'io' | 'in3' (זום מואץ) | fn
 let SHAKES = [];
+// characters record their on-screen box every frame (framecheck.mjs reads window.__chars to catch cut-off characters)
+function tracked(who, fn, args) { T.S.track = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; fn(...args); const b = T.S.track; T.S.track = null; (window.__chars ||= []).push({ who, ...b }); }
+export const GUY = (...a) => tracked('GUY', GUY_, a);
+export const CUBE = (...a) => tracked('CUBE', CUBE_, a);
 export const shake = (t0, d = .4, a = 24) => SHAKES.push([t0, d, a]);
 export function camera(t, shots) {
   let i = shots.length - 1; while (i > 0 && t < shots[i][0]) i--;
@@ -211,10 +215,12 @@ export function subs(t) {
   g.font = '700 34px Heebo'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.lineJoin = 'round';
   g.lineWidth = 8; g.strokeStyle = 'rgba(27,20,34,.55)'; g.strokeText('מאחורי הקלעים', W - BX, 92); g.fillStyle = '#fff'; g.fillText('מאחורי הקלעים', W - BX, 92);
   g.beginPath(); g.arc(W - BX - g.measureText('מאחורי הקלעים').width - 22, 94, 9, 0, TAU); g.fillStyle = P.glowRim; g.fill();
+  window.__sub = null;
   if (!l) return;
   g.font = '800 52px Heebo'; g.textAlign = 'center';
   const rows = wrap(g, l.text, SUB_W), a = seg(t, AT[l.id] - .05, AT[l.id] + .08), y0 = SUB_Y + (1 - a) * 12;
   g.globalAlpha = a;
+  window.__sub = { y0: y0 - 50, y1: y0 - 50 + rows.length * 66 + 34 };
   const mw = Math.max(...rows.map(r => g.measureText(r).width));
   g.fillStyle = 'rgba(27,20,34,.62)'; g.beginPath(); g.roundRect(W / 2 - mw / 2 - 40, y0 - 50, mw + 110, rows.length * 66 + 34, 30); g.fill();
   rows.forEach((r, i) => { g.lineWidth = 10; g.strokeStyle = INK; g.strokeText(r, W / 2, y0 + i * 66); g.fillStyle = '#fff'; g.fillText(r, W / 2, y0 + i * 66); });
@@ -223,17 +229,58 @@ export function subs(t) {
 }
 
 // ───────── תפאורת בית ─────────
+// world-space linear gradient fill of a rect (look v2 sets)
+function gradRect(x, y, w, h, c0, c1, { alpha = 1, horiz = false } = {}) { const g = T.g, [ax, ay] = T.tx(x, y), [bx, by] = T.tx(horiz ? x + w : x, horiz ? y : y + h); g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createLinearGradient(ax, ay, bx, by); gr.addColorStop(0, c0); gr.addColorStop(1, c1); const [px, py] = T.tx(x, y), [qx, qy] = T.tx(x + w, y + h);
+  g.globalAlpha = alpha; g.fillStyle = gr; g.fillRect(Math.min(px, qx), Math.min(py, qy), Math.abs(qx - px), Math.abs(qy - py)); g.globalAlpha = 1; }
+export function lightPool(x, y, r, col = 'rgba(255,244,214,1)', a = .45) { const g = T.g, [sx, sy] = T.tx(x, y), z = T.zoom(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// ───────── תפאורת בית (look v2: light, gloss, wood, contact shadows) ─────────
 export function room({ wall = '#ebe5d9', wallS = '#ddd5c6', floor = '#a47a52', floorS = '#8a6340', tiles = null, floorY = 1560, base = '#f7f4ec' } = {}) {
   T.screenRect(wall);
-  if (tiles) { const [y0, y1, c, cS] = tiles; fillOnly(rect(-800, y0, 2800, y1 - y0), c, { boil: 0 }); for (let y = y0; y < y1; y += 90) stroke([[-800, y], [2000, y]], 3, { line: cS, boil: .3 }); for (let x = -800; x < 2000; x += 90) stroke([[x, y0], [x, y1]], 3, { line: cS, boil: .3 }); }
-  fillOnly(rect(-800, floorY, 2800, 900), floor, { boil: 0 });
-  for (let k = 0; k < 6; k++) stroke([[-800, floorY + 40 + k * k * 14 + k * 30], [2000, floorY + 40 + k * k * 14 + k * 30]], 4, { line: floorS, boil: .4 });
-  fillOnly(rect(-800, floorY - 60, 2800, 60), base, { boil: 0 }); stroke([[-800, floorY - 60], [2000, floorY - 60]], 6); stroke([[-800, floorY], [2000, floorY]], 6);
+  gradRect(-800, -400, 2800, floorY + 400, 'rgba(255,255,255,.35)', 'rgba(60,40,20,.10)');
+  lightPool(150, 500, 900, 'rgba(255,240,200,1)', .35);                                  // warm daylight on the wall
+  if (tiles) { const [y0, y1, c, cS] = tiles;
+    fillOnly(rect(-800, y0, 2800, y1 - y0), cS, { boil: 0 });
+    for (let y = y0; y < y1 - 10; y += 90) for (let x = -800; x < 2000; x += 90) {
+      fillOnly(rr(x + 4, y + 4, 82, 82, 6), c, { boil: 0, flat: true });
+      fillOnly([[x + 10, y + 10], [x + 46, y + 10], [x + 10, y + 46]], '#ffffff', { boil: 0, alpha: .45, flat: true });   // glaze highlight
+    }
+    gradRect(-800, y1 - 40, 2800, 40, 'rgba(0,0,0,0)', 'rgba(40,30,20,.18)'); }
+  // wooden floor: planks with tone variation, staggered joints, grain, a sheen near the wall
+  fillOnly(rect(-800, floorY, 2800, 900), floor, { boil: 0, flat: true });
+  const fc = floor.match(/[0-9a-f]{2}/gi).map(h => parseInt(h, 16)), grey = Math.max(...fc) - Math.min(...fc) < 30;
+  if (grey) {   // bathroom / laundry: large glossy floor tiles in perspective
+    let yy = floorY; for (let k = 0; k < 8 && yy < floorY + 900; k++) { const h = 70 + k * 46, w = 160 + k * 60;
+      for (let x = -800 - (k % 2) * w / 2, j = 0; x < 2000; x += w, j++) { fillOnly(rect(x + 3, yy + 3, w - 6, h - 6), hash(k * 17 + j) > .5 ? 'rgba(255,255,255,1)' : 'rgba(0,0,0,1)', { boil: 0, alpha: .05, flat: true });
+        fillOnly([[x + 8, yy + 8], [x + w * .35, yy + 8], [x + 8, yy + h * .6]], '#ffffff', { boil: 0, alpha: .18, flat: true }); stroke([[x, yy], [x, yy + h]], 3, { line: floorS, boil: .2 }); }
+      yy += h; stroke([[-800, yy], [2000, yy]], 3, { line: floorS, boil: .2 }); } }
+  let y = grey ? floorY + 2000 : floorY;
+  for (let k = 0; k < 9; k++) { const h = 34 + k * k * 9 + k * 18;
+    for (let x = -800 + (k % 2) * 260, j = 0; x < 2000; x += 520, j++) { const v = hash(k * 31 + j * 7) - .5;
+      fillOnly(rect(x, y, 520, h), v > 0 ? 'rgba(255,240,210,1)' : 'rgba(60,30,10,1)', { boil: 0, alpha: Math.abs(v) * .22, flat: true });
+      stroke([[x, y + 2], [x, y + h - 2]], 3, { line: floorS, boil: .2 });
+      for (let gr = 0; gr < 2; gr++) { const gy = y + h * (.3 + gr * .35); stroke([[x + 40, gy], [x + 200, gy + 4], [x + 420, gy - 3]], 2, { line: floorS, boil: .3, alpha: .5 }); } }
+    y += h; stroke([[-800, y], [2000, y]], 4, { line: floorS, boil: .3 }); if (y > floorY + 900) break; }
+  gradRect(-800, floorY, 2800, 260, 'rgba(255,250,235,.32)', 'rgba(255,250,235,0)');
+  gradRect(-800, floorY, 2800, 50, 'rgba(30,18,10,.35)', 'rgba(30,18,10,0)');           // contact shadow at the wall
+  // skirting board
+  fillOnly(rect(-800, floorY - 60, 2800, 60), base, { boil: 0 }); fillOnly(rect(-800, floorY - 60, 2800, 10), '#ffffff', { boil: 0, alpha: .6, flat: true });
+  stroke([[-800, floorY - 60], [2000, floorY - 60]], 6); stroke([[-800, floorY], [2000, floorY]], 6);
 }
 export function counter(x0, x1, top, { col = '#7b5539', colS = '#644329', slab = '#d9d4cb', floorY = 1560 } = {}) {
-  shape(rect(x0, top + 30, x1 - x0, floorY - top - 30), { fill: col, lw: 7, shade: () => fillOnly(rect(x1 - 70, top, 80, floorY), colS, { boil: .3 }) });
-  for (let x = x0 + 20; x < x1 - 60; x += 220) { shape(rr(x, top + 60, 190, floorY - top - 110, 8), { fill: colS, lw: 5 }); shape(rr(x + 80, top + 90, 30, 10, 4), { fill: P.steel, lw: 4 }); }
-  shape(rect(x0 - 20, top, x1 - x0 + 40, 34), { fill: slab, lw: 7 });
+  shape(rect(x0, top + 30, x1 - x0, floorY - top - 30), { fill: col, lw: 7, shade: () => fillOnly(rect(x1 - 40, top, 60, floorY), colS, { boil: .3 }) });
+  fillOnly(rect(x0, floorY - 50, x1 - x0, 50), '#2b2420', { boil: 0 });                 // toe kick
+  for (let x = x0 + 20; x < x1 - 60; x += 220) {
+    shape(rr(x, top + 56, 196, floorY - top - 120, 10), { fill: col, lw: 5, shade: () => {
+      fillOnly(rr(x + 22, top + 80, 152, floorY - top - 168, 8), colS, { boil: .2 });              // recessed panel
+      fillOnly(rr(x + 26, top + 84, 144, 10, 4), '#ffffff', { boil: 0, alpha: .25, flat: true });
+      fillOnly([[x, top + 56], [x + 60, top + 56], [x, top + 200]], '#ffffff', { boil: 0, alpha: .18, flat: true }); } });
+    shape(rr(x + 66, top + 92, 64, 14, 7), { fill: '#c9d0d6', lw: 4, shade: () => fillOnly(rect(x + 66, top + 92, 64, 5), '#ffffff', { boil: 0, alpha: .8, flat: true }) });
+  }
+  gradRect(x0, top + 30, x1 - x0, 40, 'rgba(20,12,6,.35)', 'rgba(20,12,6,0)');             // shadow under the worktop
+  shape(rect(x0 - 20, top - 6, x1 - x0 + 40, 40), { fill: slab, lw: 7, shade: () => { fillOnly(rect(x0 - 20, top - 6, x1 - x0 + 40, 9), '#ffffff', { boil: 0, alpha: .55, flat: true });
+    for (let k = 0; k < 6; k++) { const xx = x0 + (x1 - x0) * hash(k * 13 + 1); stroke([[xx, top + 8], [xx + 60, top + 22]], 2, { line: '#ffffff', boil: .2, alpha: .35 }); } } });
 }
 // כרטיס מספר (למשל מעלות, אחוזים) בתוך העולם
 export function tag(str, x, y, { size = 46, fill = '#fff', col = INK, bg = null, rot = 0 } = {}) {
@@ -246,7 +293,7 @@ export function tag(str, x, y, { size = 46, fill = '#fff', col = INK, bg = null,
 export function run(render, ev = []) {
   const std = [{ t: PT.open - 1.0, type: 'whip' }, { t: PT.open - .1, type: 'click' }, { t: PT.open, type: 'portal' }, { t: PT.rush, type: 'rush' }, { t: PT.sw + .05, type: 'land' }];
   window.DUR = DUR; window.EV = [...std, ...ev].sort((a, b) => a.t - b.t);
-  window.render = t => { t = clamp(t, 0, DUR - 1e-4); T.frame(t); T.g.setTransform(1, 0, 0, 1, 0, 0); T.g.clearRect(0, 0, W, H); T.reset(); render(t); vignette(); swirl(t); subs(t); };
+  window.render = t => { t = clamp(t, 0, DUR - 1e-4); window.__chars = []; window.__t = t; T.frame(t); T.g.setTransform(1, 0, 0, 1, 0, 0); T.g.clearRect(0, 0, W, H); T.reset(); render(t); vignette(); swirl(t); subs(t); };
   document.fonts.load('800 56px Heebo', 'אב').then(() => { window.render(0); window.READY = true; });
 }
 export function init() { T.init(document.getElementById('c')); }

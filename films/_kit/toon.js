@@ -23,7 +23,7 @@ export const getM = () => M.slice();
 export const setM = m => { M = m.slice(); };
 
 // —— global state (set every frame)——
-export const S = { boil: 0, amp: 1.1, sid: 0, lw: 6, lwScale: 1 };
+export const S = { boil: 0, amp: 1.1, sid: 0, lw: 6, lwScale: 1, track: null };
 // —— look v2: vivid colour + volume shading ——
 // vivid(): every fill colour gets more saturation and a little more contrast, so materials read crisp, not muddy.
 // Fills are drawn as a soft top-light gradient (light top, deeper bottom) with a thin highlight along the top edge.
@@ -133,6 +133,7 @@ export function shape(pts, o = {}) {
   const seed = hash(id * 1.37 + 3) * 90 + S.boil * 23.7;
   let s = toScreen(pts, closed);
   s = boilPts(s, closed, (o.boil ?? 1) * S.amp, seed);
+  if (S.track) { const b = S.track, pad = (o.lw ?? S.lw) / 2; for (const [x, y] of s) { if (x - pad < b.x0) b.x0 = x - pad; if (x + pad > b.x1) b.x1 = x + pad; if (y - pad < b.y0) b.y0 = y - pad; if (y + pad > b.y1) b.y1 = y + pad; } }
   const P = pathOf(s, closed);
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (o.alpha != null) g.globalAlpha = o.alpha;
