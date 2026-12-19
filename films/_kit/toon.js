@@ -23,11 +23,13 @@ export const getM = () => M.slice();
 export const setM = m => { M = m.slice(); };
 
 // —— global state (set every frame)——
-export const S = { boil: 0, amp: 1.1, sid: 0, lw: 6, lwScale: 1, track: null };
+export const S = { boil: 0, amp: 1.1, sid: 0, lw: 6, lwScale: 1, track: null, inChar: false };
 // —— look v2: vivid colour + volume shading ——
 // vivid(): every fill colour gets more saturation and a little more contrast, so materials read crisp, not muddy.
 // Fills are drawn as a soft top-light gradient (light top, deeper bottom) with a thin highlight along the top edge.
-export const LOOK = { sat: 1.75, con: 1.16, grad: .22, hi: .5 };
+// Realistic look (user: colours must be realistic, objects realistic): gentle saturation, strong top-light volume,
+// and objects outlined in a darker tone of their own colour (not black ink) with a thinner line. Characters keep their ink line.
+export const LOOK = { sat: 1.12, con: 1.06, grad: .3, hi: .55, objLine: .62 };
 const VC = new Map();
 function hex2rgb(c) { c = c.trim(); if (c[0] !== '#') return null; if (c.length === 4) c = '#' + [...c.slice(1)].map(x => x + x).join(''); if (c.length !== 7) return null; return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255); }
 function rgb2hsl([r, g_, b]) { const mx = Math.max(r, g_, b), mn = Math.min(r, g_, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); let h = mx === r ? (g_ - b) / d + (g_ < b ? 6 : 0) : mx === g_ ? (b - r) / d + 2 : (r - g_) / d + 4; return [h / 6, s, l]; }
@@ -148,7 +150,11 @@ export function shape(pts, o = {}) {
     }
   }
   if (o.shade) { g.save(); g.clip(P); const ga = g.globalAlpha; o.shade(); g.globalAlpha = ga; g.restore(); }
-  if (o.stroke !== false && o.line !== null) outline(P, o.lw ?? S.lw, o.line ?? INK);
+  if (o.stroke !== false && o.line !== null) {
+    let col = o.line ?? INK, lw = o.lw ?? S.lw;
+    if (!S.inChar && col === INK) { col = (o.fill && closed && typeof o.fill === 'string' && o.fill[0] === '#') ? vivid(o.fill, -.34) : '#3b3440'; lw *= LOOK.objLine; }
+    outline(P, lw, col);
+  }
   if (o.alpha != null) g.globalAlpha = 1;
   return P;
 }

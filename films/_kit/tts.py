@@ -4,9 +4,10 @@ import json, sys, os, base64, subprocess, urllib.request
 import numpy as np, soundfile as sf
 VOICES = {"GUY": "PBHwEnXdzx0yfhIO2UCH", "CUBE": "s0T0DT6EAPeX57MQpn3I"}
 PITCH = {"GUY": 1.0, "CUBE": 1.17}
+TEMPO = {"GUY": 1.0, "CUBE": 1.08}   # user: the cube spoke a little slowly
 # Delivery: the cube explains like a warm teacher; the guy asks real questions and plays his lines for laughs.
 # A line can set its own "tone" (a v3 audio tag text) to override this; its own [tags] in "say" are kept after it.
-TONE = {"CUBE": "like a warm, patient teacher, explaining clearly", "GUY_Q": "genuinely curious, asking a real question", "GUY": "playful, funny, comically overconfident"}
+TONE = {"CUBE": "like a warm, lively teacher, clear and confident, at a brisk natural pace", "GUY_Q": "genuinely curious, asking a real question", "GUY": "playful, funny, comically overconfident"}
 STAB = {"GUY": 0.0, "CUBE": 0.5}
 def tone(l):
     if "tone" in l: return l["tone"]
@@ -21,7 +22,8 @@ for l in lines:
     req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICES[l['who']]}?output_format=mp3_44100_128", data=json.dumps(body).encode(), headers=h, method="POST")
     open(f"{out}/{l['id']}.mp3", "wb").write(urllib.request.urlopen(req, timeout=120).read())
     k = PITCH[l["who"]]
-    af = f"asetrate=44100*{k},aresample=48000,atempo={1/k:.5f}," if k != 1 else "aresample=48000,"
+    tp = TEMPO[l["who"]]
+    af = f"asetrate=44100*{k},aresample=48000,atempo={tp/k:.5f}," if k != 1 else (f"aresample=48000,atempo={tp:.5f}," if tp != 1 else "aresample=48000,")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{out}/{l['id']}.mp3", "-af", af + "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse", "-ac", "1", f"{out}/{l['id']}.wav"], check=True)
     print(l["id"], round(sf.info(f"{out}/{l['id']}.wav").duration, 2), flush=True)
 # lip sync: openness (RMS) and brightness (spectral centroid) per 1/24 s

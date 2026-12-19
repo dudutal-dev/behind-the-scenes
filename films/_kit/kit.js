@@ -155,7 +155,7 @@ function CUBE_(x, y, s, face, t, o = {}) {
 // shots: [[t0, [x, y, z], [x, y, z], ease?]] כל שוט נמשך עד תחילת הבא. ease: 'io' | 'in3' (זום מואץ) | fn
 let SHAKES = [];
 // characters record their on-screen box every frame (framecheck.mjs reads window.__chars to catch cut-off characters)
-function tracked(who, fn, args) { T.S.track = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; fn(...args); const b = T.S.track; T.S.track = null; (window.__chars ||= []).push({ who, ...b }); }
+function tracked(who, fn, args) { T.S.track = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; T.S.inChar = true; try { fn(...args); } finally { T.S.inChar = false; } const b = T.S.track; T.S.track = null; (window.__chars ||= []).push({ who, ...b }); }
 export const GUY = (...a) => tracked('GUY', GUY_, a);
 export const CUBE = (...a) => tracked('CUBE', CUBE_, a);
 export const shake = (t0, d = .4, a = 24) => SHAKES.push([t0, d, a]);
