@@ -8,18 +8,59 @@ const C = { inner: '#e8eff2', innerS: '#d3dde2', foam: '#eee2c2', foamS: '#d9c9a
   liq: '#4f9fd6', gas: '#cfe9f7', hot: '#e8603a', warm: '#e8a33c', milk: '#f4f4f0', milkB: '#4a7fc1', cheese: '#f0c44c', apple: '#c8463a', bottle: '#5f9a5a' };
 
 // ───────── המטבח ─────────
+// a soft light pool in world coordinates (screen-space radial gradient)
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+const F = { body: '#f3f5f7', bodyS: '#c9d0d8', side: '#b9c2cc', cav: '#f4f9fc', cavS: '#d7e4ec', glass: '#cfeaf6', gasket: '#8d969f', kick: '#3d4249',
+  handle: '#9aa4ae', handleS: '#6f7a85', bin: '#e3f2f9', lettuce: '#5fb34a', lettuceS: '#3f8c33', carrot: '#f08a24', juice: '#f6a31c', water: '#9fd6f2', wine: '#7a1f3d', jar: '#d8462f', lid: '#2f6fd6', egg: '#f6efe0' };
 function fridgeFront(t) {
-  shape(rr(560, 380, 400, 1180, 26), { fill: C.fridge, lw: 8, shade: () => fillOnly(rect(880, 360, 120, 1220), C.fridgeS, { boil: .3 }) });
-  // הדלת פתוחה: רואים את התא
-  shape(rr(585, 410, 350, 1120, 16), { fill: '#f7fbfc', lw: 6, shade: () => fillOnly(ell(760, 430, 160, 60, 20), '#fffbe0', { boil: .3 }) });
-  for (const y of [700, 960, 1220]) stroke([[590, y], [930, y]], 6, { line: C.aluS });
-  shape(rr(620, 600, 70, 100, 6), { fill: C.milk, lw: 5, shade: () => fillOnly(rect(620, 640, 70, 26), C.milkB, { boil: .3 }) });
-  shape([[730, 700], [830, 700], [830, 660]], { fill: C.cheese, lw: 5 });
-  for (const [x, y] of [[640, 1192], [690, 1196]]) shape(ell(x, y, 26, 24, 18), { fill: C.apple, lw: 5 });
-  shape(rr(820, 1100, 46, 120, 14), { fill: C.bottle, lw: 5 });
-  // הדלת עצמה, פתוחה לכיוון המצלמה
-  shape([[960, 400], [1060, 440], [1060, 1500], [960, 1540]], { fill: C.fridge, lw: 7, shade: () => fillOnly([[1030, 420], [1080, 420], [1080, 1520], [1030, 1520]], C.fridgeS, { boil: .3 }) });
-  // אוויר קר שנשפך החוצה: מה שהבחור חושב שיקרר את החדר
+  // depth: the left side panel, then the cabinet
+  shape([[540, 400], [560, 380], [560, 1560], [540, 1560]], { fill: F.side, lw: 6 });
+  shape(rr(560, 380, 400, 1180, 22), { fill: F.body, lw: 8, shade: () => fillOnly(rect(925, 360, 60, 1220), F.bodyS, { boil: .2 }) });
+  // freezer door (closed), with a vertical handle, a badge and a reflection streak
+  shape(rr(566, 386, 388, 290, 16), { fill: F.body, lw: 6, shade: () => { fillOnly([[640, 386], [700, 386], [600, 676], [566, 676]], '#ffffff', { boil: 0, alpha: .55 }); fillOnly(rect(910, 386, 50, 290), F.bodyS, { boil: .2 }); } });
+  shape(rr(590, 440, 26, 170, 12), { fill: F.handle, lw: 5, shade: () => fillOnly(rect(604, 440, 14, 170), F.handleS, { boil: .2 }) });
+  shape(rr(820, 410, 90, 26, 8), { fill: '#d9dee3', lw: 4 });
+  // fridge cavity: white plastic, back wall with ribs, light at the top
+  shape(rr(570, 690, 380, 790, 14), { fill: F.gasket, lw: 6 });
+  shape(rr(584, 704, 352, 762, 10), { fill: F.cav, lw: 5, shade: () => {
+    fillOnly(rr(612, 724, 296, 700, 8), F.cavS, { boil: 0 });
+    for (let x = 640; x < 900; x += 44) stroke([[x, 740], [x, 1250]], 3, { line: '#c6d6e0', boil: .2 });
+    glowAt(760, 712, 330, '#fffbe6', .85);
+  } });
+  shape(rr(680, 708, 160, 18, 8), { fill: '#fffbe6', lw: 4 });   // LED strip
+  // glass shelves: translucent, bright front edge
+  for (const y of [905, 1085, 1260]) { fillOnly(rect(588, y - 6, 344, 14), F.glass, { alpha: .8 }); stroke([[588, y + 8], [932, y + 8]], 5, { line: '#7fa9bd' }); stroke([[596, y + 2], [924, y + 2]], 3, { line: '#ffffff', boil: 0 }); }
+  // top shelf: milk carton (gable top), a jam jar, a yoghurt pair
+  shape([[618, 900], [618, 800], [636, 776], [674, 776], [692, 800], [692, 900]], { fill: '#fbfbf7', lw: 5, shade: () => { fillOnly(rect(618, 830, 74, 34), '#2f74c9', { boil: .2 }); fillOnly(rect(676, 776, 20, 130), '#dfe3e6', { boil: .2 }); } });
+  stroke([[636, 776], [655, 796], [674, 776]], 4);
+  shape(rr(716, 826, 66, 76, 14), { fill: F.jar, lw: 5, shade: () => fillOnly(rect(726, 836, 12, 56), '#ff9a85', { boil: 0, alpha: .8 }) }); shape(rr(712, 810, 74, 22, 6), { fill: F.lid, lw: 5 });
+  for (const x of [812, 862]) { shape(rr(x, 846, 42, 56, 8), { fill: '#ffffff', lw: 5, shade: () => fillOnly(rect(x, 846, 42, 14), '#e2457a', { boil: 0 }) }); }
+  // middle shelf: cheese wedge, egg tray, leftovers box
+  shape([[616, 1080], [716, 1080], [716, 1030]], { fill: '#f5c63c', lw: 5, shade: () => { for (const [x, y, r] of [[690, 1064, 7], [702, 1048, 5], [668, 1072, 5]]) dot(x, y, r, '#d9a41f'); } });
+  shape(rr(732, 1050, 124, 30, 6), { fill: '#e9e1cf', lw: 5 }); for (let k = 0; k < 4; k++) shape(ell(748 + k * 30, 1040, 13, 17, 14), { fill: F.egg, lw: 4 });
+  shape(rr(866, 1010, 64, 70, 8), { fill: '#e8f3f8', lw: 5, shade: () => fillOnly(rect(866, 1040, 64, 40), '#e2763a', { boil: .3 }) }); shape(rr(862, 1000, 72, 16, 5), { fill: '#4bb35a', lw: 4 });
+  // lower shelf: apples and a bottle lying down
+  for (const [x, y, c] of [[628, 1230, '#d93a2b'], [676, 1234, '#e1452f'], [652, 1206, '#7cbf3a']]) { shape(ell(x, y, 24, 22, 18), { fill: c, lw: 5, shade: () => fillOnly(ell(x - 8, y - 8, 7, 5, 10), '#ffffff', { boil: 0, alpha: .7 }) }); stroke([[x, y - 22], [x + 4, y - 32]], 4); }
+  shape([[720, 1226], [860, 1226], [890, 1236], [916, 1236], [916, 1248], [890, 1248], [860, 1256], [720, 1256]], { fill: F.wine, lw: 5, shade: () => fillOnly(rect(740, 1230, 100, 6), '#ffffff', { boil: 0, alpha: .45 }) });
+  // crisper drawers with vegetables
+  for (const x0 of [590, 764]) { shape(rr(x0, 1280, 166, 176, 12), { fill: F.bin, lw: 5, alpha: .95, shade: () => {
+      if (x0 < 700) { shape(spline([[610, 1370], [640, 1310], [690, 1300], [730, 1330], [735, 1380], [680, 1400]]), { fill: F.lettuce, lw: 4, shade: () => fillOnly(ell(690, 1380, 50, 26, 16), F.lettuceS, { boil: .3 }) }); }
+      else { for (let k = 0; k < 4; k++) { push(); translate(790 + k * 30, 1380); rotate(-.5 + k * .12); shape([[-8, -60], [8, -60], [3, 30], [-3, 30]], { fill: F.carrot, lw: 4 }); fillOnly(ell(0, -68, 10, 12, 10), F.lettuce, { boil: .3 }); pop(); } }
+      fillOnly(rect(x0, 1280, 166, 30), '#ffffff', { boil: 0, alpha: .5 }); } });
+    shape(rr(x0 + 50, 1292, 66, 14, 7), { fill: F.handle, lw: 4 }); }
+  // kick plate with vents, and feet
+  shape(rr(566, 1486, 388, 64, 10), { fill: F.kick, lw: 6, shade: () => { for (let x = 600; x < 930; x += 26) stroke([[x, 1500], [x, 1536]], 5, { line: '#22262b', boil: .2 }); } });
+  // the open door, swung toward the camera: its inside with gasket and door bins
+  shape([[960, 690], [1076, 730], [1076, 1452], [960, 1480]], { fill: F.body, lw: 7, shade: () => fillOnly([[1040, 700], [1090, 700], [1090, 1470], [1040, 1470]], F.bodyS, { boil: .3 }) });
+  shape([[968, 708], [1066, 742], [1066, 1440], [968, 1464]], { fill: F.gasket, lw: 4 });
+  shape([[976, 720], [1058, 750], [1058, 1430], [976, 1452]], { fill: F.cav, lw: 4 });
+  for (const [y, items] of [[880, [[990, F.egg], [1022, F.egg]]], [1110, [[988, F.juice], [1026, '#ffffff']]], [1330, [[986, F.water], [1020, '#3e8f4a']]]]) {
+    for (const [x, c] of items) shape(rr(x, y - 120 + (x - 980) * .25, 30, 120, 8), { fill: c, lw: 4, shade: () => fillOnly(rect(x + 4, y - 110, 6, 90), '#ffffff', { boil: 0, alpha: .5 }) });
+    shape([[972, y - 30], [1062, y], [1062, y + 30], [972, y + 10]], { fill: F.bin, lw: 4, alpha: .92 });
+  }
+  // cold air spilling out: what the guy thinks will cool the room
   for (let k = 0; k < 4; k++) { const ph = (t * .5 + k * .25) % 1, x = 600 - ph * 380, y = 1300 + k * 50 + ph * 120;
     stroke(quad([x + 120, y], [x + 60, y - 30 + Math.sin(t * 3 + k) * 10], [x, y]), 6, { line: C.gas, boil: .5 }); }
 }
