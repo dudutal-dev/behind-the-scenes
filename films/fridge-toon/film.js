@@ -52,13 +52,23 @@ function fridgeFront(t) {
     shape(rr(x0 + 50, 1292, 66, 14, 7), { fill: F.handle, lw: 4 }); }
   // kick plate with vents, and feet
   shape(rr(566, 1486, 388, 64, 10), { fill: F.kick, lw: 6, shade: () => { for (let x = 600; x < 930; x += 26) stroke([[x, 1500], [x, 1536]], 5, { line: '#22262b', boil: .2 }); } });
-  // the open door, swung toward the camera: its inside with gasket and door bins
-  shape([[960, 690], [1076, 730], [1076, 1452], [960, 1480]], { fill: F.body, lw: 7, shade: () => fillOnly([[1040, 700], [1090, 700], [1090, 1470], [1040, 1470]], F.bodyS, { boil: .3 }) });
-  shape([[968, 708], [1066, 742], [1066, 1440], [968, 1464]], { fill: F.gasket, lw: 4 });
-  shape([[976, 720], [1058, 750], [1058, 1430], [976, 1452]], { fill: F.cav, lw: 4 });
-  for (const [y, items] of [[880, [[990, F.egg], [1022, F.egg]]], [1110, [[988, F.juice], [1026, '#ffffff']]], [1330, [[986, F.water], [1020, '#3e8f4a']]]]) {
-    for (const [x, c] of items) shape(rr(x, y - 120 + (x - 980) * .25, 30, 120, 8), { fill: c, lw: 4, shade: () => fillOnly(rect(x + 4, y - 110, 6, 90), '#ffffff', { boil: 0, alpha: .5 }) });
-    shape([[972, y - 30], [1062, y], [1062, y + 30], [972, y + 10]], { fill: F.bin, lw: 4, alpha: .92 });
+  // the open door, swung toward the camera: in perspective its free edge is nearer, so taller; we see its inside face and its thickness
+  const D = (u, v) => [lerp(962, 1110, u), lerp(lerp(694, 650, u), lerp(1478, 1522, u), v)];
+  const quadUV = (u0, u1, v0, v1) => [D(u0, v0), D(u1, v0), D(u1, v1), D(u0, v1)];
+  shape([D(1, 0), [1134, 662], [1134, 1510], D(1, 1)], { fill: F.side, lw: 6 });                       // door thickness
+  shape(quadUV(0, 1, 0, 1), { fill: F.body, lw: 7 });                                                     // door slab
+  shape(quadUV(.05, .95, .025, .975), { fill: F.gasket, lw: 4 });                                         // magnetic gasket
+  shape(quadUV(.11, .89, .05, .95), { fill: F.cav, lw: 4, shade: () => fillOnly([D(.2, .05), D(.34, .05), D(.2, .95), D(.11, .95)], '#ffffff', { boil: 0, alpha: .5 }) });
+  // three door bins, each with what stands in it
+  const bins = [[.34, [[.28, F.egg, .07, .1], [.5, F.egg, .07, .1], [.72, F.egg, .07, .1]]], [.62, [[.3, F.juice, .16, .22], [.62, '#ffffff', .15, .2]]], [.9, [[.28, F.water, .15, .25], [.6, '#3e8f4a', .14, .27]]]];
+  for (const [vb, items] of bins) {
+    for (const [u, c, w, h] of items) {
+      const [x0, yb] = D(u - w / 2, vb), [x1, yb1] = D(u + w / 2, vb), top = yb - h * 790;
+      if (c === F.egg) { shape(ell((x0 + x1) / 2, (yb + yb1) / 2 - 22, (x1 - x0) / 2, 24, 16), { fill: c, lw: 4 }); continue; }
+      shape([[x0, yb], [x0, top + 30], [x0 + (x1 - x0) * .3, top], [x1 - (x1 - x0) * .3, top], [x1, top + 30], [x1, yb1]], { fill: c, lw: 4, shade: () => fillOnly(rect(x0 + 5, top + 30, 7, yb - top - 40), '#ffffff', { boil: 0, alpha: .6 }) });
+      shape(rr((x0 + x1) / 2 - 9, top - 16, 18, 18, 4), { fill: c === F.water ? '#2f6fd6' : '#e8e8e8', lw: 4 });
+    }
+    shape(quadUV(.1, .9, vb - .005, vb + .07), { fill: F.bin, lw: 4, alpha: .9, shade: () => fillOnly(quadUV(.1, .9, vb - .005, vb + .015), '#ffffff', { boil: 0, alpha: .7 }) });
   }
   // cold air spilling out: what the guy thinks will cool the room
   for (let k = 0; k < 4; k++) { const ph = (t * .5 + k * .25) % 1, x = 600 - ph * 380, y = 1300 + k * 50 + ph * 120;
@@ -69,7 +79,7 @@ function kitchen(t) {
   K.counter(-300, 360, 1180, { col: '#6f8a7a', colS: '#5b7465', slab: '#d8d2c6' });
   shape(rr(40, 1040, 90, 140, 12), { fill: '#c95a3a', lw: 6 }); shape(rr(54, 1010, 62, 40, 8), { fill: '#3a3a3a', lw: 5 });   // קומקום
   // a real fridge is about as tall as a person: scale it around its foot
-  push(); translate(760, 1560); scale(.8); translate(-760, -1560); fridgeFront(t); pop();
+  push(); translate(700, 1560); scale(.8); translate(-760, -1560); fridgeFront(t); pop();
 }
 
 // ───────── בתוך המקרר: מעגל הקירור ─────────
@@ -151,7 +161,7 @@ function inside(t, o) {
 
 // ───────── מצלמה ─────────
 const WIDE = [560, 1010, .93];
-const SH = [...K.introShots([560, 1120, 1.02], [480, 1190, 1.38], [760, 900]),
+const SH = [...K.introShots([560, 1120, 1.02], [540, 1170, 1.3], [700, 1090]),
   [PT.sw, WIDE, [560, 1000, .96]],
   [AT.c2 - .2, [360, 700, 1.5], [360, 690, 1.56]],
   [AT.g2, [330, 640, 1.8], [330, 640, 1.84]],
@@ -180,7 +190,7 @@ function render(t) {
     K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35);
     K.GUY(410, 1560, .9, -1, t, { mood: sc ? 'surprised' : t < AT.c1 ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
-    K.portalAt(760, 900, t, 130);
+    K.portalAt(700, 1090, t, 120);
   } else {
     const wi = t >= AT.g4 - .3, door = wi ? eo(seg(t, AT.g4 + .4, AT.g4 + 1.1)) : 0;
     inside(t, { hl: t >= AT.c3 && t < AT.c4 ? 'comp' : null, hFood: t >= AT.c2 && t < AT.c3 ? 1 : 0, hCond: (t >= AT.c4 && t < AT.c5) || (wi && t > AT.c6 + 1.5) ? 1 : 0,
