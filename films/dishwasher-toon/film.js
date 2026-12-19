@@ -21,33 +21,101 @@ const progress = t => t < WI ? .1 + .35 * seg(t, PT.sw, WI) : lerp(.15, 1, eio(s
 const leftover = t => t >= WI ? seg(t, AT.c6 + 5.2, AT.c6 + 6.0) : 0;           // כתם שנשאר בסוף התוכנית הקצרה
 
 // ───────── המטבח ─────────
-function plateProp(x, y, s, a = 0, shine = 0, t = 0) {
-  push(); translate(x, y); rotate(a); scale(s);
-  shape(ell(0, 0, 70, 70, 30), { fill: C.plate, lw: 6, shade: () => { fillOnly(ell(14, 10, 60, 60, 24), C.plateS, { boil: .3 }); stroke(ell(0, 0, 46, 46, 24), 4, { line: C.plateR }); } });
-  if (shine) for (let k = 0; k < 2; k++) { const r = (14 + 6 * Math.sin(t * 8 + k * 2)) * shine, cx = -30 + k * 50, cy = -36 + k * 20; stroke([[cx - r, cy], [cx + r, cy]], 5, { line: '#ffffff', boil: .2 }); stroke([[cx, cy - r], [cx, cy + r]], 5, { line: '#ffffff', boil: .2 }); }
-  pop();
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// food remains that read as real food (local coords around 0,0, scale k)
+function remains(i, k, R) {
+  if (k <= .02) return;
+  const kind = i % 4;
+  if (kind === 0) {   // fried egg: white with a glossy yolk
+    shape(spline([[-R * .5, -R * .1], [-R * .3, -R * .45], [R * .05, -R * .4], [R * .2, -R * .15], [R * .05, R * .1], [-R * .35, R * .12]]), { fill: '#fbfaf2', lw: 3, alpha: k });
+    shape(ell(-R * .17, -R * .17, R * .14, R * .12, 14), { fill: '#f5b81c', lw: 3, alpha: k, shade: () => fillOnly(ell(-R * .2, -R * .21, R * .05, R * .03, 8), '#ffffff', { boil: 0, alpha: .8 }) });
+  }
+  if (kind === 1 || kind === 3) {   // tomato sauce smear with a shine and basil
+    shape(spline([[R * .05, R * .05], [R * .4, -R * .1], [R * .55, R * .15], [R * .35, R * .45], [R * .05, R * .35]]), { fill: '#c9321f', lw: 3, alpha: k, shade: () => { fillOnly(ell(R * .28, R * .08, R * .1, R * .04, 8), '#ff8a70', { boil: 0, alpha: .8 }); fillOnly(ell(R * .36, R * .3, R * .07, R * .04, 8), '#3f9a3a', { boil: 0 }); } });
+  }
+  if (kind !== 1) {   // rice grains
+    for (let j = 0; j < 9; j++) { push(); translate(-R * .25 + hash(i * 9 + j) * R * .5, R * .2 + hash(i * 3 + j * 7) * R * .3); rotate(hash(j * 5 + i) * 3); shape(ell(0, 0, R * .045 + 1, R * .02 + 1, 8), { fill: '#fffdf4', lw: 2, alpha: k }); pop(); }
+  }
+  if (kind === 2) for (let j = 0; j < 4; j++) shape(ell(R * .3 + j * R * .07, -R * .25 + (j % 2) * R * .06, R * .05, R * .05, 10), { fill: '#6dbb3a', lw: 2, alpha: k });   // peas
+  if (kind === 3) shape(ell(-R * .3, -R * .3, R * .16, R * .1, 14), { fill: '#e9c04a', lw: 0, stroke: false, alpha: .45 * k });   // grease film
 }
+// a ceramic dinner plate: rim, well, blue band, highlight
+function dish(x, y, rx, ry, i, k, shine = 0, t = 0) {
+  shape(ell(x, y, rx, ry, 40), { fill: '#fbfaf6', lw: 5, shade: () => {
+    fillOnly(ell(x + rx * .15, y + ry * .12, rx * .9, ry * .9, 30), '#e7e3d8', { boil: 0 });
+    stroke(ell(x, y, rx * .82, ry * .82, 32), 4, { line: '#3f6fb5', boil: .2 });
+    shape(ell(x, y, rx * .64, ry * .64, 30), { fill: '#f6f3ea', lw: 2, line: '#d8d3c4' });
+    stroke(K.arc(x, y, rx * .92, ry * .92, Math.PI * 1.1, Math.PI * 1.45, 10), 5, { line: '#ffffff', boil: 0 });
+    push(); translate(x, y); remains(i, k, Math.min(rx, ry)); pop(); } });
+  if (shine) for (let j = 0; j < 2; j++) { const r = (rx * .2 + 6 * Math.sin(t * 8 + j * 2)) * shine, cx = x - rx * .4 + j * rx * .7, cy = y - ry * .5 + j * ry * .3; stroke([[cx - r, cy], [cx + r, cy]], 5, { line: '#ffffff', boil: .2 }); stroke([[cx, cy - r], [cx, cy + r]], 5, { line: '#ffffff', boil: .2 }); }
+}
+function plateProp(x, y, s, a = 0, shine = 0, t = 0) { push(); translate(x, y); rotate(a); scale(s); dish(0, 0, 70, 70, 0, 0, shine, t); pop(); }
+// upside-down mug with handle, and a stemmed glass
+function mug(x, y, w, h, col) {
+  shape([[x - w / 2, y], [x + w / 2, y], [x + w / 2 - 4, y - h], [x - w / 2 + 4, y - h]], { fill: col, lw: 5, shade: () => { fillOnly(rect(x + w / 2 - 12, y - h, 12, h), 'rgba(0,0,0,.18)', { boil: 0 }); fillOnly(rect(x - w / 2 + 6, y - h + 6, 6, h - 12), '#ffffff', { boil: 0, alpha: .55 }); fillOnly(rect(x - w / 2, y - 8, w, 8), 'rgba(0,0,0,.15)', { boil: 0 }); } });
+  stroke(spline([[x + w / 2 - 2, y - h * .75], [x + w / 2 + h * .35, y - h * .65], [x + w / 2 + h * .35, y - h * .3], [x + w / 2 - 2, y - h * .25]], false), 7, { line: INK }); stroke(spline([[x + w / 2 - 2, y - h * .75], [x + w / 2 + h * .35, y - h * .65], [x + w / 2 + h * .35, y - h * .3], [x + w / 2 - 2, y - h * .25]], false), 3, { line: col });
+}
+function glass(x, y, h) {   // upside down: rim at the bottom, stem up
+  shape([[x - h * .3, y], [x + h * .3, y], [x + h * .2, y - h * .6], [x - h * .2, y - h * .6]], { fill: 'rgba(205,232,245,.55)', lw: 4, shade: () => fillOnly(rect(x - h * .2, y - h * .55, h * .06, h * .5), '#ffffff', { boil: 0, alpha: .8 }) });
+  stroke([[x, y - h * .6], [x, y - h * .9]], 5, { line: '#9fc6da' }); shape(ell(x, y - h * .92, h * .18, h * .05, 10), { fill: 'rgba(205,232,245,.8)', lw: 3 });
+}
+const DW = { x0: 620, x1: 880, top: 1216, hinge: 1510 };
 function dishwasherFront(t) {
-  // גוף המדיח מתחת למשטח, הדלת פתוחה
-  shape(rect(560, 1190, 420, 370), { fill: '#4a4f55', lw: 7, shade: () => {
-    fillOnly(rect(570, 1200, 400, 300), '#b9c0c7', { boil: .2 });
-    for (let k = 0; k < 9; k++) stroke([[590 + k * 44, 1210], [590 + k * 44, 1490]], 3, { line: '#a6aeb6', boil: .2 });
-    for (let k = 0; k < 5; k++) shape(ell(620 + k * 75, 1370, 46, 64, 20), { fill: C.plate, lw: 5 });
-    stroke([[575, 1430], [965, 1430]], 7, { line: C.rack });
-    for (let k = 0; k < 4; k++) shape(rr(600 + k * 92, 1230, 56, 62, 10), { fill: C.cup, lw: 5 });
-    stroke([[575, 1300], [965, 1300]], 7, { line: C.rack }); } });
-  shape([[540, 1500], [1000, 1500], [1020, 1545], [520, 1545]], { fill: '#d8dde2', lw: 7, shade: () => fillOnly(rect(520, 1530, 500, 20), '#b3bac1', { boil: .2 }) });
+  const { x0, x1, top, hinge } = DW;
+  // the cabinet opening: stainless tub in perspective (back wall smaller, side walls angled)
+  shape(rect(x0, top, x1 - x0, hinge - top), { fill: '#6f7882', lw: 7, flat: true });
+  shape([[x0 + 4, top + 4], [x1 - 4, top + 4], [x1 - 30, top + 26], [x0 + 30, top + 26]], { fill: '#8d969f', lw: 3 });
+  shape([[x0 + 4, top + 4], [x0 + 30, top + 26], [x0 + 30, hinge - 30], [x0 + 4, hinge]], { fill: '#a9b1b9', lw: 3, shade: () => { for (let k = 0; k < 6; k++) stroke([[x0 + 10, top + 40 + k * 44], [x0 + 26, top + 44 + k * 44]], 2, { line: '#8d969f' }); } });
+  shape([[x1 - 4, top + 4], [x1 - 30, top + 26], [x1 - 30, hinge - 30], [x1 - 4, hinge]], { fill: '#97a0a9', lw: 3 });
+  shape(rect(x0 + 30, top + 26, x1 - x0 - 60, hinge - top - 56), { fill: '#b9c1c8', lw: 3, shade: () => { for (let k = 0; k < 8; k++) stroke([[x0 + 46 + k * 26, top + 30], [x0 + 46 + k * 26, hinge - 34]], 2, { line: '#a3acb5', boil: .2 }); glowAt(750, top + 40, 140, 'rgba(255,255,240,1)', .4); } });
+  // upper rack (on its rail): mugs and glasses upside down
+  for (const [k, c] of [[0, '#e8503c'], [1, '#2f6fd6'], [2, '#f5c242']]) mug(x0 + 60 + k * 44, top + 112, 34, 40, c);
+  glass(x0 + 196, top + 112, 54);
+  stroke([[x0 + 30, top + 116], [x1 - 30, top + 116]], 6, { line: C.rack }); for (let k = 0; k < 9; k++) stroke([[x0 + 40 + k * 22, top + 116], [x0 + 40 + k * 22, top + 98]], 3, { line: C.rack });
+  // middle spray arm and the rail ends
+  shape(rr(x0 + 46, top + 150, x1 - x0 - 92, 12, 6), { fill: '#d9dde1', lw: 4 }); shape(ell(750, top + 156, 14, 8, 12), { fill: '#9aa2ab', lw: 3 });
+  for (const xr of [x0 + 20, x1 - 30]) shape(rr(xr, top + 120, 10, 160, 4), { fill: '#7b848d', lw: 3 });
+  // the door, dropped open toward us: hinge edge far, free edge near (wider, lower); we see its inner face and thickness
+  const D = (u, v) => [lerp(lerp(x0, x1, u), lerp(x0 - 24, x1 + 24, u), v), lerp(hinge, hinge + 96, v)];
+  const Q = (u0, u1, v0, v1) => [D(u0, v0), D(u1, v0), D(u1, v1), D(u0, v1)];
+  shape([D(0, 1), D(1, 1), [D(1, 1)[0], D(1, 1)[1] + 26], [D(0, 1)[0], D(0, 1)[1] + 26]], { fill: '#2b2f34', lw: 6, shade: () => {   // door top edge: control strip
+    for (let k = 0; k < 5; k++) { const [bx, by] = D(.12 + k * .1, 1); shape(rr(bx - 9, by + 8, 18, 10, 4), { fill: k === 1 ? '#5ad1ff' : '#5c646d', lw: 2 }); }
+    const [dx, dy] = D(.78, 1); fillOnly(rr(dx - 30, dy + 6, 60, 14, 3), '#0f1a12', { boil: 0 }); K.text('1:45', dx, dy + 13, { font: '800 13px Heebo', fill: '#7cf0a0' }); } });
+  shape(Q(0, 1, 0, 1), { fill: '#c3cad1', lw: 6, shade: () => {
+    for (let k = 1; k < 8; k++) stroke([D(k / 8, .05), D(k / 8, .95)], 2, { line: '#a9b1b9', boil: .2 });
+    fillOnly(Q(.05, .2, .05, .95), '#ffffff', { boil: 0, alpha: .35 }); } });
+  // detergent dispenser with its lid flipped open and a tablet inside
+  shape(Q(.38, .62, .28, .62), { fill: '#e7eaed', lw: 4 });
+  shape(Q(.41, .59, .33, .57), { fill: '#9aa3ac', lw: 3, shade: () => { const [tx_, ty_] = D(.5, .45); shape(rr(tx_ - 14, ty_ - 8, 28, 16, 4), { fill: '#ffffff', lw: 3, shade: () => { fillOnly(rect(tx_ - 14, ty_, 28, 8), '#2f7bd6', { boil: 0 }); dot(tx_, ty_, 4, '#e33b3b'); } }); } });
+  shape(Q(.66, .74, .3, .5), { fill: '#e7eaed', lw: 3 }); const [rx_, ry_] = D(.7, .4); dot(rx_, ry_, 5, '#2f7bd6');                    // rinse-aid cap
+  // lower rack rolled out onto the door: plates with remains standing in the tines, cutlery basket
+  const R0 = D(.03, .0), R1 = D(.97, .0);
+  for (let k = 0; k < 5; k++) dish(658 + k * 44, hinge - 34, 40, 44, k + 1, 1);
+  const [cbx, cby] = D(.84, .1);
+  for (let k = 0; k < 4; k++) { const hx = cbx - 18 + k * 12; shape(rr(hx - 3, cby - 72 - (k % 2) * 10, 7, 50, 3), { fill: k % 2 ? '#d8dbe0' : '#3a3f45', lw: 3 }); }
+  shape(rr(cbx - 26, cby - 34, 52, 40, 6), { fill: '#5c646d', lw: 4, shade: () => { for (let k = 0; k < 4; k++) stroke([[cbx - 22 + k * 14, cby - 30], [cbx - 22 + k * 14, cby + 4]], 2, { line: '#9aa2ab' }); } });
+  stroke([[R0[0], hinge - 14], [R1[0], hinge - 14]], 7, { line: C.rack }); stroke([[R0[0] - 6, hinge + 4], [R1[0] + 6, hinge + 4]], 7, { line: C.rack });
+  for (let k = 0; k < 12; k++) { const x = R0[0] + 8 + k * 21; stroke([[x, hinge + 4], [x + 2, hinge - 30]], 4, { line: C.rack }); }
+  for (const wx of [R0[0] + 10, R1[0] - 10]) { dot(wx, hinge + 8, 9, INK); dot(wx, hinge + 8, 6, '#3a3f45'); }
 }
 function kitchen(t) {
-  K.room({ wall: '#eae3d6', floor: '#a9825a', floorS: '#8d6a45', tiles: [860, 1150, '#f2efe8', '#d9d3c6'] });
-  // ארונות עליונים
-  for (const x of [-200, 140, 600]) shape(rr(x, 380, 320, 380, 12), { fill: '#e1d7c5', lw: 7, shade: () => { fillOnly(rect(x + 250, 370, 80, 400), '#cbbfa9', { boil: .3 }); shape(rr(x + 140, 640, 40, 14, 6), { fill: P.steel, lw: 4 }); } });
-  K.counter(-300, 1200, 1150, { col: C.wood, colS: C.woodS, slab: '#d8d2c6' });
+  K.room({ wall: '#efe6d6', floor: '#a9825a', floorS: '#8d6a45', tiles: [1010, 1190, '#f6f2ea', '#d9d3c6'] });
+  // wall cabinets (shaker doors, handles) with a warm light strip underneath
+  for (const x of [-250, 120, 490, 860]) shape(rr(x, 700, 360, 310, 10), { fill: '#e1d4bd', lw: 7, shade: () => {
+    fillOnly(rect(x + 330, 690, 40, 330), '#cbbb9f', { boil: .2 });
+    for (const dx of [14, 182]) { shape(rr(x + dx, 716, 164, 278, 8), { fill: '#e9dec9', lw: 4, shade: () => fillOnly(rr(x + dx + 18, 734, 128, 242, 6), '#ddd0b8', { boil: .2 }) }); }
+    shape(rr(x + 160, 930, 12, 44, 5), { fill: P.steel, lw: 3 }); shape(rr(x + 188, 930, 12, 44, 5), { fill: P.steel, lw: 3 }); } });
+  glowAt(560, 1040, 700, 'rgba(255,236,190,1)', .3);
+  K.counter(-300, 1200, 1190, { col: '#4f6f8f', colS: '#3f5c78', slab: '#e8e2d6' });
+  // sink with a chrome gooseneck faucet and running water, a stack of rinsed plates on the side
+  shape(rr(120, 1186, 280, 18, 6), { fill: '#9aa3ac', lw: 5, shade: () => fillOnly(rect(130, 1186, 260, 8), '#5c646d', { boil: 0 }) });
+  K.tube([[350, 1188], [350, 1010], [318, 984], [280, 990], [268, 1030]], 16, P.steel, '#ffffff');
+  shape(rr(330, 1160, 40, 30, 6), { fill: P.steel, lw: 4 }); shape(rr(372, 1120, 34, 12, 5), { fill: P.steel, lw: 4 });
+  if (t < AT.c1) { for (let k = 0; k < 3; k++) stroke([[264 + k * 4, 1034], [266 + k * 4, 1186]], 4, { line: 'rgba(160,215,245,.9)', boil: .6 }); glowAt(268, 1180, 40, 'rgba(200,235,255,1)', .6); }
+  for (let k = 0; k < 4; k++) shape(ell(470, 1180 - k * 10, 60, 12, 20), { fill: '#fbfaf6', lw: 4, shade: () => stroke(ell(470, 1180 - k * 10, 46, 8, 16), 2, { line: '#3f6fb5' }) });
   dishwasherFront(t);
-  // כיור וברז פתוח
-  shape(rr(170, 1150, 260, 30, 8), { fill: '#b9c0c7', lw: 6 });
-  K.tube([[380, 1150], [380, 990], [330, 960], [290, 990]], 16, P.steel, '#e6eaee');
-  if (t < AT.c1) for (let k = 0; k < 5; k++) { const y = 1000 + ((t * 2.2 + k / 5) % 1) * 150; dot(290, y, 9, INK); dot(290, y, 6, C.water); }
 }
 
 // ───────── בתוך המדיח ─────────
@@ -115,17 +183,12 @@ function arm([cx, cy], L, a, t, on, tall) {
 }
 const PLATES = [[250, '#f6f4ee'], [370, '#f6f4ee'], [490, '#f6f4ee'], [610, '#f6f4ee'], [730, '#f6f4ee'], [850, '#f6f4ee']];
 function plate(x, y, i, t) {
-  shape(ell(x, y, 92, 100, 36), { fill: C.plate, lw: 6, shade: () => { fillOnly(ell(x + 18, y + 10, 82, 92, 24), C.plateS, { boil: .3 }); stroke(ell(x, y, 62, 68, 24), 4, { line: C.plateR }); } });
-  const f = food(t);
-  if (f > .02) { // שאריות: ביצה, רוטב, אורז, שומן
-    const kinds = [[C.egg, -22, -20, 26], [C.sauce, 24, 18, 20], [C.rice, -10, 30, 8], [C.fat, 30, -28, 14]];
-    kinds.forEach(([c, dx, dy, r], k) => { if ((i + k) % 2 === 0 || k === 0) { const rr_ = r * (.3 + .7 * f); if (k === 2) for (let j = 0; j < 4; j++) shape(ell(x + dx + j * 12, y + dy + (j % 2) * 6, 7 * f + 2, 4 * f + 1.5, 8), { fill: c, lw: 3 }); else shape(ell(x + dx, y + dy, rr_, rr_ * .8, 14), { fill: c, lw: 4 }); } });
-  }
-  const lo = leftover(t); if (lo > 0 && (i === 1 || i === 4)) shape(ell(x + 20, y - 18, 20 * lo, 14 * lo, 14), { fill: '#a88a5e', lw: 4 });
+  dish(x, y, 92, 100, i, food(t));
+  const lo = leftover(t); if (lo > 0 && (i === 1 || i === 4)) shape(spline([[x + 4, y - 26], [x + 30, y - 34], [x + 44, y - 14], [x + 24, y - 2]]), { fill: '#b07a3a', lw: 4, alpha: lo, shade: () => fillOnly(ell(x + 22, y - 24, 8, 4, 8), '#e2b070', { boil: 0 }) });
 }
 function racks(t) {
   // סל עליון עם כוסות הפוכות
-  for (let k = 0; k < 7; k++) { const x = 170 + k * 120; shape([[x - 42, 690], [x + 42, 690], [x + 34, 590], [x - 34, 590]], { fill: C.cup, lw: 6, shade: () => fillOnly(rect(x + 14, 580, 40, 120), C.cupS, { boil: .3 }) }); }
+  for (let k = 0; k < 7; k++) { const x = 160 + k * 120; if (k % 3 === 2) glass(x, 690, 130); else mug(x, 690, 84, 96, ['#e8503c', '#2f6fd6', '#f5c242', '#4fae6a', '#f2efe6'][k % 5]); }
   stroke([[100, 700], [980, 700]], 9, { line: C.rack }); for (let k = 0; k < 16; k++) stroke([[110 + k * 57, 700], [110 + k * 57, 670]], 5, { line: C.rack });
   // סל תחתון עם צלחות
   PLATES.forEach(([x], i) => plate(x, 1080, i, t));
@@ -168,40 +231,40 @@ function inside(t) {
 
 // ───────── מצלמה ─────────
 const WIDE = [540, 930, .93];
-const SH = [...K.introShots([560, 1120, 1.02], [480, 1190, 1.38], [770, 1365]),
+const SH = [...K.introShots([560, 1150, 1.0], [510, 1200, 1.15], [750, 1330]),
   [PT.sw, WIDE, [540, 920, .96]],
-  [AT.c2 - .2, [565, 1320, 1.35], [565, 1310, 1.4]],
+  [AT.c2 - .2, [565, 1250, 1.25], [565, 1245, 1.3]],
   [AT.g2 - .1, [320, 1340, 2.3], [320, 1340, 2.34]],
   [AT.c3, [540, 1150, 1.15], [540, 1140, 1.2]],
-  [AT.c3 + 2.9, [650, 1250, 2.2], [650, 1240, 2.25]],
+  [AT.c3 + 2.9, [730, 1250, 2.2], [730, 1240, 2.25]],
   [AT.c4, WIDE, [540, 940, .97]],
   [AT.c4 + 1.5, [760, 1440, 2.2], [760, 1440, 2.25]],
   [AT.c4 + 3.6, WIDE, [540, 940, .96]],
   [AT.g3 - .1, [320, 1340, 2.3], [320, 1340, 2.34]],
-  [AT.c5 - .1, [400, 1010, 1.7], [420, 1010, 1.75]],
+  [AT.c5 - .1, [370, 1010, 1.7], [380, 1010, 1.75]],
   [AT.g4 - .1, [240, 1040, 2.3], [240, 1040, 2.34]],
   [AT.c6, WIDE, [540, 930, .98]],
   [AT.c6 + 2.1, [770, 1420, 2.0], [770, 1420, 2.05]],
-  [AT.c6 + 3.8, [820, 330, 2.2], [820, 330, 2.25]],
+  [AT.c6 + 3.8, [820, 190, 2.2], [820, 190, 2.25]],
   [AT.c6 + 5.4, [420, 1060, 1.6], [420, 1060, 1.64]],
   [AT.g5 - .05, [240, 1040, 2.4], [240, 1040, 2.44]],
   [AT.c7 - .6, [250, 1060, 1.9], [250, 1060, 2.0]]];
 K.shake(AT.g5, .35, 12);
 
 function cast(t) {
-  if (t < AT.c5 - .1) return { c: [230, FLOOR - 25, .4, 1], g: [340, FLOOR - 22, .4, 1] };
-  return { c: [170, 1190, .36, 1], g: [270, 1190, .36, -1] };
+  if (t < AT.c5 - .1) return { c: [290, FLOOR - 25, .4, 1], g: [400, FLOOR - 22, .4, 1] };
+  return { c: [210, 1190, .36, 1], g: [310, 1190, .36, -1] };
 }
 
 function render(t) {
   push(); K.camera(t, SH);
   if (t < PT.sw) {
     kitchen(t);
-    K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
+    K.CUBE(320, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35), g1 = t < AT.c1 - .15;
-    if (g1) { const q = q12(t), hx = 410 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; plateProp(hx + 10, hy - 40, .8, .2, 1, t); }
-    K.GUY(410, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [.9, -.2] : g1 ? [.5, -.3] : [.6, -.3] });
-    K.portalAt(770, 1365, t, 125);
+    if (g1) { const q = q12(t), hx = 470 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; plateProp(hx + 10, hy - 40, .8, .2, 1, t); }
+    K.GUY(470, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [.9, -.2] : g1 ? [.5, -.3] : [.6, -.3] });
+    K.portalAt(750, 1330, t, 80);
   } else {
     inside(t);
     const { c, g } = cast(t), wi = t >= WI, sur = t >= AT.g5 - .1 && t < AT.c7;

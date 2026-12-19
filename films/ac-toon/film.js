@@ -7,18 +7,37 @@ const C = { wall: '#e3d5bd', wallS: '#d2c2a5', floor: '#9b7350', floorS: '#7e5a3
   alu: '#cdd5db', aluS: '#a8b3bb', fan: '#7d868e', fanS: '#646c73', tray: '#9aa3aa', trayS: '#7f8890', comp: '#2f2c2a', compS: '#1f1d1c',
   case: '#e9e8e1', caseS: '#c9c8bf', plaster: '#cdbfa6', plasterS: '#b8a88c', pave: '#b4a48c', paveS: '#9a8a72',
   liq: '#4f9fd6', gas: '#cfe9f7', hot: '#e8603a', warm: '#e8a33c', cold: '#a9d8ee', water: '#7fb6d6', sofa: '#5f7f8f', sofaS: '#4b6876', lcd: '#203028', lcdOn: '#8af0a8', bolt: '#ffd23c' };
-const WINTER = AT.c6 + 4.9;                    // "ובחורף": הזרימה מתהפכת
+const WINTER = AT.c6 + 5.0;                    // "ובחורף": הזרימה מתהפכת
 const winter = t => t >= WINTER + .25;
 
 // ───────── הסלון (פתיחה) ─────────
-function acFront(x, y, t, on) {
-  shape(rr(x, y, 440, 170, 30), { fill: C.plast, lw: 8, shade: () => { fillOnly(rect(x, y + 120, 440, 60), C.plastS, { boil: .3 }); fillOnly(ell(x + 120, y + 30, 70, 10, 14), '#ffffff', { boil: .2 }); } });
-  shape(rr(x + 30, y + 132, 380, 22, 10), { fill: '#3a3d40', lw: 5 });          // פתח היציאה
-  push(); translate(x + 220, y + 143); rotate(.18); shape(rect(-180, -5, 360, 10), { fill: C.plastS, lw: 4 }); pop();   // רפפה
-  shape(rr(x + 350, y + 50, 64, 36, 8), { fill: C.lcd, lw: 4 });
-  if (on) K.text('16', x + 382, y + 69, { font: '800 28px Heebo', fill: C.lcdOn });
-  dot(x + 330, y + 68, 5, on ? C.lcdOn : '#6a6a6a');
-  if (on) for (let k = 0; k < 5; k++) { const ph = (t * .6 + k * .2) % 1, xx = x + 60 + k * 75, yy = y + 160 + ph * 220;
+const gl = (pts, a = .8, w = 5) => stroke(pts, w, { line: '#ffffff', boil: .1, alpha: a });
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// a real wall-mounted split unit (~ 90 x 30 cm): glossy front panel, intake grille on top, side depth,
+// the outlet with its swing louvre and the vertical vanes behind it, a display, the refrigerant pipes going into the wall
+const AC = [580, 610, 400, 140];
+function acFront(t, on) {
+  const [x, y, w, h] = AC;
+  // pipe cover and drain hose going down the wall at the left
+  shape(rr(x + 20, y + h - 10, 34, 330, 8), { fill: '#f1f1ec', lw: 6, shade: () => fillOnly(rect(x + 42, y + h - 10, 12, 330), '#d3d4cf', { boil: 0 }) });
+  // side depth (right): it is seen a little from the left
+  shape([[x + w, y + 6], [x + w + 22, y + 18], [x + w + 22, y + h - 4], [x + w, y + h]], { fill: '#cfd2d4', lw: 6 });
+  shape(rr(x, y, w, h, 26), { fill: '#fbfbf8', lw: 8, shade: () => {
+    fillOnly(rect(x, y + h - 52, w, 60), '#dfe1e0', { boil: 0 });
+    for (let k = 0; k < 26; k++) stroke([[x + 24 + k * 14, y + 6], [x + 30 + k * 14, y + 22]], 3, { line: '#b7bcbf', boil: 0 });   // top intake grille
+    stroke([[x + 10, y + 30], [x + w - 10, y + 30]], 3, { line: '#d7dad9', boil: 0 });                                         // panel seam
+    gl([[x + 30, y + 44], [x + w * .55, y + 44]], .9, 6); gl([[x + 30, y + 56], [x + w * .3, y + 56]], .6, 3); } });
+  // outlet: dark mouth, vertical vanes inside, the louvre flap swung open
+  shape(rr(x + 20, y + h - 40, w - 40, 30, 12), { fill: '#2b2f33', lw: 5, shade: () => { for (let k = 0; k < 14; k++) stroke([[x + 40 + k * 25, y + h - 38], [x + 36 + k * 25, y + h - 12]], 3, { line: '#5a6066', boil: 0 }); } });
+  shape([[x + 24, y + h - 12], [x + w - 24, y + h - 12], [x + w - 30, y + h + 14], [x + 30, y + h + 14]], { fill: '#eef0ef', lw: 5, shade: () => gl([[x + 40, y + h - 6], [x + w - 40, y + h - 6]], .8, 2) });
+  // display: LCD digits, a status LED, a small logo plate
+  shape(rr(x + w - 104, y + 62, 64, 36, 8), { fill: '#1c2724', lw: 4, shade: () => fillOnly(rect(x + w - 100, y + 64, 56, 8), '#ffffff', { boil: 0, alpha: .15 }) });
+  if (on) { K.text('16', x + w - 72, y + 81, { font: '800 26px Heebo', fill: C.lcdOn }); glowAt(x + w - 72, y + 80, 50, 'rgba(120,255,160,1)', .25); }
+  dot(x + w - 124, y + 80, 6, on ? '#3fe07a' : '#7a7a7a');
+  shape(rr(x + 24, y + 70, 70, 16, 5), { fill: '#d8dcdf', lw: 3 });
+  if (on) for (let k = 0; k < 5; k++) { const ph = (t * .6 + k * .2) % 1, xx = x + 50 + k * 74, yy = y + h + 20 + ph * 220;
     stroke(quad([xx, yy], [xx - 30, yy + 40], [xx - 10 - ph * 40, yy + 90]), 6, { line: C.cold, boil: .5, alpha: 1 - ph }); }
 }
 function windowSun(x, y, w, h, t) {
@@ -46,7 +65,7 @@ function livingRoom(t) {
   // עציץ
   shape([[30, 1560], [120, 1560], [130, 1440], [20, 1440]], { fill: '#b4643c', lw: 6 });
   for (let k = 0; k < 5; k++) { const a = -2.4 + k * .4; shape(ell(75 + Math.cos(a) * 70, 1420 + Math.sin(a) * 90, 22, 60, 14, a + Math.PI / 2), { fill: '#5b8a4a', lw: 5 }); }
-  acFront(480, 600, t, t > AT.g1 + 2.2);
+  acFront(t, t > AT.g1 + 2.2);
 }
 function remote(x, y, t) {
   push(); translate(x, y); rotate(-.35);
@@ -112,7 +131,12 @@ function indoorUnit(t, o) {
   shape(rr(40, 190, 520, 755, 30), { fill: C.inner, lw: 9, shade: () => fillOnly(rect(470, 180, 100, 760), C.innerS, { boil: .3 }) });
   for (let k = 0; k < 12; k++) stroke([[70 + k * 38, 198], [90 + k * 38, 222]], 5, { line: '#9aa0a4' });     // סורג יניקה
   // מאייד: צלעות אלומיניום וסליל נחושת
-  shape(rect(86, 262, 410, 172), { fill: C.alu, lw: 7, shade: () => { for (let k = 0; k < 40; k++) stroke([[92 + k * 10.3, 264], [92 + k * 10.3, 432]], 2, { line: C.aluS, boil: .2 }); } });
+  shape(rect(86, 262, 410, 172), { fill: C.alu, lw: 7, shade: () => { for (let k = 0; k < 40; k++) stroke([[92 + k * 10.3, 264], [92 + k * 10.3, 432]], 2, { line: C.aluS, boil: .2 }); gl([[92, 270], [490, 270]], .7, 4); } });
+  // the dust filter above the coil: a fine blue mesh in a frame
+  shape(rect(80, 232, 420, 22), { fill: '#7fb8e0', lw: 5, shade: () => { for (let k = 0; k < 42; k++) stroke([[84 + k * 10, 234], [90 + k * 10, 252]], 1.5, { line: '#4f8fc0', boil: 0 }); } });
+  // the wall mounting plate behind, with its screws
+  for (const y of [300, 700]) { shape(ell(28, y, 10, 10, 10), { fill: '#b8bec4', lw: 3 }); stroke([[22, y], [34, y]], 2); }
+  gl([[56, 214], [56, 920]], .8, 6);
 }
 function fanBarrel(t, on, x, y, w, h) {
   shape(rr(x, y, w, h, h / 2), { fill: C.fan, lw: 7, shade: () => {
@@ -124,6 +148,9 @@ function outdoorUnit(t, o) {
   shape(rr(760, 1080, 320, 440, 16), { fill: C.case, lw: 9, shade: () => fillOnly(rect(1000, 1070, 90, 460), C.caseS, { boil: .3 }) });
   shape(rect(750, 1062, 340, 20), { fill: C.caseS, lw: 6 });                                  // מכסה (עליו עומדים)
   for (const x of [790, 1030]) shape(rect(x, 1520, 22, 40), { fill: '#6a6e72', lw: 5 });
+  gl([[772, 1096], [772, 1500]], .8, 6);
+  // rating label and service valves with brass caps
+  shape(rr(1005, 1470, 60, 34, 4), { fill: '#f6f6f2', lw: 4, shade: () => { for (let k = 0; k < 3; k++) stroke([[1011, 1478 + k * 8], [1059, 1478 + k * 8]], 2, { line: '#9aa0a6', boil: 0 }); } });
   // צלעות המעבה
   shape(rect(965, 1110, 90, 345), { fill: C.alu, lw: 6, shade: () => { for (let k = 0; k < 34; k++) stroke([[966, 1114 + k * 10], [1054, 1114 + k * 10]], 2, { line: C.aluS, boil: .2 }); } });
 }
@@ -133,12 +160,18 @@ function outdoorFan(t, on) {
   push(); translate(x, y); rotate(on ? t * 14 : .4);
   for (let k = 0; k < 3; k++) { push(); rotate(k * TAU / 3); shape(K.spline([[0, -8], [R * .5, -30], [R * .95, -14], [R * .9, 18], [R * .4, 16], [0, 8]], true, 4), { fill: '#d9dcdf', lw: 5 }); pop(); }
   pop(); shape(ell(x, y, 18, 18, 16), { fill: '#3a3f44', lw: 5 });
+  for (const r of [34, 58, 82]) stroke(K.arc(x, y, r, r, 0, TAU, 36), 3, { line: '#2b2f33', boil: 0, alpha: .8 });
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; stroke([[x + Math.cos(a) * 20, y + Math.sin(a) * 20], [x + Math.cos(a) * (R + 12), y + Math.sin(a) * (R + 12)]], 3, { line: '#2b2f33', boil: 0, alpha: .8 }); }
+  gl(K.arc(x, y, R + 6, R + 6, 3.5, 4.6, 10), .6, 4);
 }
 function compressor(t, hl) {
   const pump = hl ? 1 + .05 * Math.sin(q12(t) * 18) : 1;
   push(); translate(860, 1500); scale(pump, 1 / pump);
-  shape(rr(-65, -142, 130, 145, 55), { fill: C.comp, lw: 8, shade: () => fillOnly(ell(-24, -112, 22, 14, 12), '#55504b', { boil: .3 }) });
-  pop(); shape(rect(780, 1494, 160, 20), { fill: '#55595d', lw: 6 });
+  shape(rr(-65, -142, 130, 145, 55), { fill: C.comp, lw: 8, shade: () => { fillOnly(ell(-24, -112, 22, 14, 12), '#6a645e', { boil: .3 }); stroke([[-65, -70], [65, -70]], 4, { line: '#555049', boil: 0 }); gl([[-50, -110], [-50, -20]], .4, 6); } });
+  shape(rr(20, -60, 40, 34, 6), { fill: '#3f3b38', lw: 4 });    // terminal box
+  pop();
+  // the accumulator beside it
+  shape(rr(918, 1380, 34, 110, 14), { fill: '#3a3634', lw: 5, shade: () => gl([[926, 1392], [926, 1476]], .4, 4) }); shape(rect(780, 1494, 160, 20), { fill: '#55595d', lw: 6 });
 }
 function revValve(t) {
   const w = winter(t) ? 1 : 0, p = eo(seg(t, WINTER, WINTER + .25));
@@ -220,16 +253,16 @@ function roomThermo(t) {
 }
 
 // ───────── מצלמה ─────────
-const WIDE = [560, 1000, .93];
-const SH = [...K.introShots([560, 1120, 1.02], [480, 1190, 1.38], [700, 685]),
-  [PT.sw, WIDE, [560, 990, .96]],
-  [AT.c2 + 2.2, [290, 560, 1.4], [300, 560, 1.46]],
-  [AT.g2 - 1.3, [330, 580, 2.0], [330, 580, 2.05]],
-  [AT.c3, [380, 640, 1.55], [470, 700, 1.55]],
-  [AT.c4, [900, 1250, 1.3], [900, 1240, 1.36]],
+const WIDE = [560, 640, .72];
+const SH = [...K.introShots([560, 1010, .92], [470, 1060, 1.12], [780, 680]),
+  [PT.sw, WIDE, [560, 640, .73]],
+  [AT.c2 + 2.2, [290, 500, 1.1], [300, 505, 1.12]],
+  [AT.g2 - 1.3, [330, 634, 1.6], [330, 634, 1.64]],
+  [AT.c3, [380, 520, 1.2], [415, 540, 1.2]],
+  [AT.c4, [900, 1080, 1.0], [900, 1075, 1.04]],
   [AT.g3 - .3, [300, 1200, 1.15], [300, 1200, 1.2]],
-  [AT.g4 - .15, [330, 1330, 1.7], [330, 1330, 1.75]],
-  [AT.c6 - .6, WIDE, [560, 990, .97]]];
+  [AT.g4 - .15, [330, 1250, 1.45], [330, 1250, 1.5]],
+  [AT.c6 - .6, [560, 665, .72], [560, 665, .725]]];
 K.shake(AT.g2 - .36, .25, 8);
 
 function cast(t) {
@@ -250,17 +283,17 @@ function render(t) {
   push(); K.camera(t, SH);
   if (t < PT.sw) {
     livingRoom(t);
-    K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
+    K.CUBE(270, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35), proud = t < AT.c1;
-    K.GUY(410, 1560, .9, -1, t, { mood: sc ? 'surprised' : proud ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
-    if (proud) remote(275, 1112 + Math.sin(q12(t) * 9) * 5, t);
-    K.portalAt(700, 685, t, 125);
+    K.GUY(430, 1560, .9, -1, t, { mood: sc ? 'surprised' : proud ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
+    if (proud) remote(295, 1112 + Math.sin(q12(t) * 9) * 5, t);
+    K.portalAt(780, 680, t, 115);
   } else {
     inside(t, { hl: t >= AT.c4 && t < AT.g3 - .3 || (t > AT.c5 + 2.4 && t < AT.c6) ? 'comp' : null, hCoil: t >= AT.c2 + 4 && t < AT.g2 - 1.3 || winter(t),
-      hOut: t >= AT.c4 || t < AT.c2 + 2.2, power: t >= AT.c5 + 5.6 && t < AT.c6 ? 1.4 : t >= AT.g3 ? .5 : 0 });
+      hOut: t >= AT.c4 || t < AT.c2 + 2.2, power: t >= AT.c5 + 4.4 && t < AT.c6 ? 1.4 : t >= AT.g3 ? .5 : 0 });
     roomThermo(t);
-    const { c, g } = cast(t), cold = t >= AT.c5 + 5 && t < AT.c6 + .5;
-    if (cold) K.screenRect('#bfe3ff', .16 * seg(t, AT.c5 + 5, AT.g4));
+    const { c, g } = cast(t), cold = t >= AT.c5 + 3.4 && t < AT.c6 + .5;
+    if (cold) K.screenRect('#bfe3ff', .16 * seg(t, AT.c5 + 3.4, AT.g4));
     const hit = t > AT.g2 - .38 && t < AT.c3;
     K.CUBE(c[0], c[1], c[2], 1, t, { mood: t >= AT.c6 ? 'smug' : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: 1, look: t >= AT.c6 ? [.9, -.1] : [.5, -.5] });
     K.GUY(g[0], g[1], g[2], g[3], t, { mood: cold && t < AT.c6 ? 'surprised' : t >= AT.c6 ? 'calm' : hit ? 'surprised' : K.talking('GUY', t) ? 'curious' : 'neutral',
@@ -283,6 +316,6 @@ const ev = [
   { t: AT.g3 + .1, type: 'beep', f: 2600, d: .1, v: .25 },
 ];
 for (let T = 27; T >= 16; T--) { const tt = AT.g3 + .3 + (T0 - T) * RATE; if (tt < AT.c6) ev.push(T === 24 ? { t: tt, type: 'ding', m: 84, v: .3 } : { t: tt, type: 'tick', v: .35 }); }
-ev.push({ t: AT.c5 + 5.6, type: 'hum', dur: 2.6, f: 50, v: .4 }, { t: AT.c5 + 5.8, type: 'sweep', dur: .8, f0: 400, f1: 1600, v: .15 },
+ev.push({ t: AT.c5 + 4.4, type: 'hum', dur: 2.6, f: 50, v: .4 }, { t: AT.c5 + 4.6, type: 'sweep', dur: .8, f0: 400, f1: 1600, v: .15 },
   { t: WINTER, type: 'clack', v: .8 }, { t: WINTER + .05, type: 'sweep', dur: .6, f0: 900, f1: 300, v: .2 }, { t: WINTER + .2, type: 'whoosh', dur: 1.2, v: .3 });
 K.run(render, ev);

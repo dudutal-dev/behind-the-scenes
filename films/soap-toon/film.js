@@ -28,8 +28,14 @@ function molecule(x, y, ang, s, t, ph = 0, { glow = 0, wig = 1 } = {}) {
 }
 function bacterium(x, y, a, s = 1) {
   push(); translate(x, y); rotate(a); scale(s);
-  for (let k = 0; k < 3; k++) stroke(spline([[30, -6 + k * 6], [44, -10 + k * 8], [56, -4 + k * 6]], false, 4), 3);
-  shape(rr(-34, -15, 68, 30, 15), { fill: C.bact, lw: 5, shade: () => { fillOnly(rect(-40, 4, 80, 16), C.bactS, { boil: .2 }); dot(-10, -3, 4, C.bactS); dot(10, 2, 4, C.bactS); } });
+  for (let k = 0; k < 3; k++) stroke(spline([[30, -6 + k * 6], [46, -12 + k * 9], [60, -4 + k * 7], [70, -10 + k * 8]], false, 4), 3, { line: '#3f6a2a' });   // flagella
+  for (let k = 0; k < 8; k++) { const px = -26 + k * 7; stroke([[px, -14], [px - 2, -21]], 2, { line: '#3f6a2a', boil: .2 }); stroke([[px, 14], [px + 2, 21]], 2, { line: '#3f6a2a', boil: .2 }); }   // pili
+  shape(rr(-34, -15, 68, 30, 15), { fill: '#8ccf5e', lw: 5, shade: () => {
+    fillOnly(rect(-40, 4, 80, 16), '#5f9e3e', { boil: .2 });
+    fillOnly(rr(-28, -11, 56, 22, 11), '#a6df7c', { boil: 0, alpha: .6 });
+    stroke(spline([[-16, -2], [-6, -6], [4, 2], [14, -3]], false, 4), 4, { line: '#4c8a30', boil: .2 });   // nucleoid
+    for (const [dx, dy] of [[-18, 6], [8, 7], [20, -5]]) dot(dx, dy, 3, '#3f7a28');
+    fillOnly(rr(-26, -12, 40, 5, 3), '#ffffff', { boil: 0, alpha: .6 }); } });
   pop();
 }
 function micelle(cx, cy, R, t, n, seed, { core = true, bug = false, sc = 1 } = {}) {
@@ -38,38 +44,68 @@ function micelle(cx, cy, R, t, n, seed, { core = true, bug = false, sc = 1 } = {
   for (let k = 0; k < n; k++) { const a = k / n * TAU + seed + t * .2, hx = cx + Math.cos(a) * R, hy = cy + Math.sin(a) * R; molecule(hx, hy, a + Math.PI, sc, t, k + seed); }
 }
 
-// ───────── מקלחת ─────────
+// ───────── חדר הרחצה ─────────
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// antibacterial liquid soap: translucent bottle with liquid level, white pump, label with a crossed-out germ
 function bottle(x, y, s) {
   push(); translate(x, y); scale(s);
-  shape(rr(-40, -150, 80, 150, 22), { fill: C.bottle, lw: 6, shade: () => { fillOnly(rect(16, -160, 40, 170), C.bottleS, { boil: .3 });
-    fillOnly([[-18, -110], [18, -110], [18, -80], [0, -60], [-18, -80]], '#ffffff', { boil: .2 }); } });
-  shape(rect(-10, -190, 20, 40), { fill: '#f0f0f0', lw: 5 }); shape(rr(-10, -200, 56, 18, 6), { fill: '#f0f0f0', lw: 5 });
+  shape(rr(-42, -150, 84, 150, 20), { fill: 'rgba(190,235,205,.9)', lw: 6, shade: () => {
+    fillOnly(rect(-42, -122, 84, 130), '#3fb36a', { boil: 0, alpha: .85 }); fillOnly(rect(-42, -124, 84, 6), '#8fe0a8', { boil: 0 });
+    fillOnly(rect(18, -150, 26, 150), 'rgba(0,60,20,.2)', { boil: 0 });
+    shape(rr(-30, -100, 60, 62, 8), { fill: '#ffffff', lw: 3, shade: () => {
+      push(); translate(0, -72); shape(rr(-16, -7, 32, 14, 7), { fill: '#7cb85a', lw: 2 }); pop();
+      stroke(ell(0, -72, 20, 20, 16), 4, { line: '#e33b3b', boil: 0 }); stroke([[-14, -58], [14, -86]], 4, { line: '#e33b3b', boil: 0 });
+      fillOnly(rect(-24, -48, 48, 5), '#2f6fd6', { boil: 0 }); } });
+    fillOnly(rr(-36, -140, 10, 120, 5), '#ffffff', { boil: 0, alpha: .6 }); } });
+  shape(rr(-20, -166, 40, 18, 5), { fill: '#f4f4f4', lw: 5 });                                      // collar
+  shape(rect(-7, -200, 14, 36), { fill: '#f4f4f4', lw: 4 });                                        // stem
+  shape([[-24, -214], [20, -214], [56, -206], [56, -196], [20, -198], [-24, -198]], { fill: '#f4f4f4', lw: 5, shade: () => fillOnly(rect(-24, -214, 80, 5), '#ffffff', { boil: 0 }) });   // pump head + nozzle
   pop();
 }
 function bathroom(t, onCounter) {
-  K.room({ wall: '#e3ebe9', floor: '#b8b2a8', floorS: '#a39b8d', tiles: [700, 1500, '#eef4f3', '#cfdbd9'], base: '#eef4f3' });
-  // מראה
-  shape(rr(600, 480, 360, 470, 30), { fill: '#bcd6df', lw: 8, shade: () => { stroke([[650, 560], [760, 470]], 14, { line: 'rgba(255,255,255,.6)' }); stroke([[680, 640], [840, 500]], 9, { line: 'rgba(255,255,255,.5)' }); } });
-  // ארון כיור
-  shape(rect(560, 1200, 420, 360), { fill: C.wood, lw: 7, shade: () => fillOnly(rect(900, 1190, 90, 380), C.woodS, { boil: .3 }) });
-  for (const x of [580, 775]) { shape(rr(x, 1230, 185, 290, 8), { fill: C.woodS, lw: 5 }); shape(rr(x + (x < 700 ? 150 : 20), 1350, 12, 50, 5), { fill: P.steel, lw: 4 }); }
-  shape(rect(540, 1150, 460, 52), { fill: C.ceramic, lw: 7, shade: () => fillOnly(ell(770, 1150, 150, 26, 24), C.ceramicS, { boil: .2 }) });
-  K.tube([[770, 1150], [770, 1060], [720, 1040], [690, 1068]], 16, P.steel, '#e6eaee');
-  shape(rr(800, 1050, 50, 18, 6), { fill: P.steel, lw: 4 });
-  // סבון רגיל על צלוחית
-  shape(ell(620, 1148, 46, 10, 16), { fill: C.ceramicS, lw: 5 }); shape(rr(588, 1112, 64, 32, 14), { fill: '#f4d9a6', lw: 5 });
-  if (onCounter) bottle(920, 1150, .7);
+  K.room({ wall: '#d9e8ec', floor: '#bdb6aa', floorS: '#a39b8d', tiles: [880, 1500, '#f2f8f8', '#c5d6d8'], base: '#eef4f3' });
+  // mirror cabinet with a light bar
+  shape(rr(700, 760, 290, 36, 10), { fill: '#eef0f2', lw: 6, shade: () => fillOnly(rect(712, 786, 266, 8), '#fff6cf', { boil: 0 }) });
+  glowAt(845, 820, 260, 'rgba(255,246,210,1)', .5);
+  shape(rr(700, 806, 290, 360, 14), { fill: '#e9edf0', lw: 7 });
+  shape(rr(716, 822, 258, 328, 8), { fill: '#b6d3dd', lw: 5, shade: () => {
+    fillOnly(rect(716, 1000, 258, 150), '#a3c3cf', { boil: 0 });
+    for (let k = 0; k < 3; k++) stroke([[716, 1000 + k * 50], [974, 1000 + k * 50]], 2, { line: '#94b6c3', boil: 0 });
+    stroke([[740, 1000], [840, 850]], 16, { line: 'rgba(255,255,255,.55)', boil: 0 }); stroke([[790, 1040], [900, 880]], 8, { line: 'rgba(255,255,255,.45)', boil: 0 }); } });
+  // towel ring with a hand towel
+  shape(ell(640, 980, 30, 30, 20), { closed: false, fill: null, lw: 7 }); stroke(ell(640, 980, 30, 30, 20), 4, { line: P.steel });
+  shape([[606, 1000], [674, 1000], [684, 1150], [596, 1150]], { fill: '#e86a8a', lw: 6, shade: () => { fillOnly(rect(590, 1120, 100, 12), '#ffffff', { boil: 0 }); stroke([[626, 1010], [620, 1140]], 3, { line: '#c44e6e' }); } });
+  // vanity: drawers, counter, basin, chrome faucet
+  shape(rect(700, 1262, 300, 298), { fill: '#6c8fa8', lw: 7, shade: () => { fillOnly(rect(960, 1260, 50, 300), '#56768d', { boil: .2 }); } });
+  for (const y of [1290, 1420]) { shape(rr(716, y, 268, 116, 8), { fill: '#7fa2bb', lw: 5, shade: () => fillOnly(rect(716, y, 268, 8), '#a7c4d6', { boil: 0 }) }); shape(rr(820, y + 50, 60, 12, 6), { fill: P.steel, lw: 4 }); }
+  shape(rr(686, 1238, 328, 30, 8), { fill: '#f4f2ee', lw: 7, shade: () => fillOnly(rect(686, 1238, 328, 8), '#ffffff', { boil: 0 }) });
+  shape(ell(850, 1246, 110, 14, 24), { fill: '#c9cfd4', lw: 5, shade: () => fillOnly(ell(850, 1250, 90, 8, 20), '#9aa5ad', { boil: 0 }) });
+  K.tube([[850, 1236], [850, 1170], [826, 1150], [800, 1160]], 14, P.steel, '#ffffff');
+  shape(rr(866, 1196, 34, 12, 5), { fill: P.steel, lw: 4 });
+  // toothbrush cup, bar soap on a dish with a few bubbles
+  shape([[930, 1238], [976, 1238], [970, 1180], [936, 1180]], { fill: '#f2c94c', lw: 5, shade: () => fillOnly(rect(936, 1184, 8, 50), '#ffffff', { boil: 0, alpha: .5 }) });
+  for (const [bx, c, a] of [[944, '#2f9fe0', -.15], [962, '#e8503c', .15]]) { push(); translate(bx, 1184); rotate(a); shape(rr(-4, -60, 8, 62, 3), { fill: c, lw: 3 }); shape(rr(-5, -76, 10, 18, 3), { fill: '#ffffff', lw: 3 }); pop(); }
+  shape(ell(728, 1236, 36, 8, 16), { fill: '#e7ecef', lw: 4 }); shape(rr(704, 1208, 48, 24, 11), { fill: '#f6dfae', lw: 4, shade: () => { fillOnly(rect(704, 1208, 48, 6), '#fff5d8', { boil: 0 }); stroke([[716, 1220], [740, 1220]], 2, { line: '#d8b97a' }); } });
+  for (let k = 0; k < 3; k++) { const r = 5 + k * 2; shape(ell(714 + k * 14, 1204 - (k % 2) * 6, r, r, 10), { fill: 'rgba(255,255,255,.8)', lw: 2, line: '#9ad0e6' }); }
+  if (onCounter) bottle(780, 1238, .55);
 }
 
 // ───────── בפנים: פני העור ─────────
 function waterBg(t, strong = 0) {
   K.screenRect(C.water[0]);
   K.bands(C.water, 200, 1400);
+  // light shafts from the surface and rising air bubbles: depth, not a flat backdrop
+  for (let k = 0; k < 5; k++) { const x = 100 + k * 240 + Math.sin(t * .3 + k) * 30; fillOnly([[x, -200], [x + 90, -200], [x + 260, 1400], [x + 120, 1400]], '#ffffff', { boil: 0, alpha: .13 }); }
+  glowAt(540, 300, 900, 'rgba(255,255,255,1)', .35);
+  for (let k = 0; k < 16; k++) { const r = 5 + hash(k * 4.4) * 12, x = 40 + hash(k * 2.9) * 1000 + Math.sin(t * 2 + k) * 10, y = 1350 - ((t * (50 + hash(k) * 60) + hash(k * 6.1) * 1200) % 1200);
+    shape(ell(x, y, r, r, 12), { fill: 'rgba(255,255,255,.35)', lw: 2, line: '#8fc6e4' }); fillOnly(ell(x - r * .35, y - r * .35, r * .3, r * .2, 8), '#ffffff', { boil: 0, alpha: .9 }); }
   for (let k = 0; k < 14; k++) { const sp = 120 + strong * 220, x = ((hash(k) * 1600 + t * sp) % 1600) - 300, y = 300 + hash(k * 3.1) * 1000;
     stroke(quad([x, y], [x + 60, y - 14], [x + 140, y]), 6, { line: C.streak, boil: .4 }); }
   // מולקולות מים קטנות
   for (let k = 0; k < 26; k++) { const x = ((hash(k * 7) * 1300 + t * (40 + strong * 160)) % 1300) - 110, y = 260 + hash(k * 2.3) * 1050 + Math.sin(t * 2 + k) * 10;
-    dot(x, y, 7, C.h2o); dot(x - 9, y - 7, 4, '#ffffff'); dot(x + 9, y - 7, 4, '#ffffff'); }
+    dot(x, y, 9, INK); dot(x, y, 7, '#e2473a'); dot(x - 10, y - 8, 6, INK); dot(x + 10, y - 8, 6, INK); dot(x - 10, y - 8, 4.5, '#ffffff'); dot(x + 10, y - 8, 4.5, '#ffffff'); dot(x - 2, y - 3, 2, '#ffb0a8'); }
 }
 function skin(t) {
   const off = rub(t) * Math.sin(t * 22) * 18;
@@ -77,7 +113,13 @@ function skin(t) {
   shape([...top, [1500, 2600], [-400, 2600]], { fill: C.skin, lw: 8, shade: () => {
     for (let r = 0; r < 5; r++) for (let k = 0; k < 14; k++) { const w = 150, x = -380 + k * w + (r % 2) * 75 + off, y = 1420 + r * 110;
       fillOnly(rr(x, y, w - 14, 96, 30), r % 2 ? C.cell : C.skinS, { boil: .3 }); }
-    fillOnly(rect(-400, 1390, 2000, 18), C.skinD, { boil: .3 }); } });
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 14; k++) dot(-380 + k * 150 + (r % 2) * 75 + off + 68, 1420 + r * 110 + 48, 9, r % 2 ? '#e0a688' : '#c48663');
+    fillOnly(rect(-400, 1390, 2000, 18), C.skinD, { boil: .3 });
+    for (const px of [100, 470, 1160]) fillOnly(ell(px + off, skinY(px + off) + 14, 18, 7, 12), '#b5704e', { boil: .2 }); } });
+  // flakes of the top skin layer and a hair growing out of its pore
+  for (let k = 0; k < 9; k++) { const x = -100 + k * 150 + off; shape([[x, skinY(x) - 2], [x + 60, skinY(x + 60) - 10], [x + 90, skinY(x + 90) - 2]], { fill: '#f1c9aa', lw: 3, closed: true }); }
+  const hx = 980 + off, hb = skinY(hx); dot(hx, hb + 6, 14, '#9a5a3a');
+  stroke(spline([[hx, hb + 8], [hx + 20, hb - 200], [hx + 70, hb - 420], [hx + 150, hb - 560]], false, 6), 16, { line: INK }); stroke(spline([[hx, hb + 8], [hx + 20, hb - 200], [hx + 70, hb - 420], [hx + 150, hb - 560]], false, 6), 9, { line: '#6b4a2e' });
 }
 const BUGS = [[520, -.08], [900, .12], [1030, -.1]];
 function grease(t) {
@@ -152,32 +194,32 @@ function slide(t) {
 }
 
 // ───────── מצלמה ─────────
-const WIDE = [535, 985, 1.3];
-const SH = [...K.introShots([570, 1120, 1.0], [450, 1190, 1.38], [545, 1263]),
-  [PT.sw, WIDE, [535, 980, 1.33]],
-  [AT.c2 - .2, [580, 975, 1.28], [580, 965, 1.32]],
-  [AT.g2 - .1, [300, 1135, 2.3], [300, 1135, 2.34]],
-  [AT.c3, [440, 1045, 1.6], [440, 1035, 1.65]],
-  [AT.c4, [545, 985, 1.3], [545, 975, 1.32]],
-  [AT.g3 - .1, [300, 1135, 2.3], [300, 1135, 2.34]],
+const WIDE = [600, 985, 1.2];
+const SH = [...K.introShots([560, 1150, 1.0], [510, 1200, 1.15], [605, 1263]),
+  [PT.sw, WIDE, [600, 980, 1.23]],
+  [AT.c2 - .2, [600, 975, 1.2], [600, 965, 1.24]],
+  [AT.g2 - .1, [400, 1135, 2.3], [400, 1135, 2.34]],
+  [AT.c3, [500, 1045, 1.6], [500, 1035, 1.65]],
+  [AT.c4, [600, 985, 1.2], [600, 975, 1.22]],
+  [AT.g3 - .1, [400, 1135, 2.3], [400, 1135, 2.34]],
   [AT.c5, [615, 890, 1.08], [635, 880, 1.1]],
-  [AT.g4 - .1, [300, 1135, 2.3], [300, 1135, 2.34]],
+  [AT.g4 - .1, [400, 1135, 2.3], [400, 1135, 2.34]],
   [AT.c6, [600, 1000, 1.12], [610, 990, 1.14]],
-  [AT.c6 + 4.3, [770, 900, 1.45], [770, 900, 1.5]],
-  [AT.g5 - .05, [300, 1140, 2.4], [300, 1140, 2.44]],
-  [AT.c7 - .6, [360, 1065, 1.7], [360, 1065, 1.78]]];
+  [AT.c6 + 4.3, [600, 900, 1.1], [600, 900, 1.13]],
+  [AT.g5 - .05, [400, 1140, 2.4], [400, 1140, 2.44]],
+  [AT.c7 - .6, [460, 1065, 1.7], [460, 1065, 1.78]]];
 K.shake(AT.c5 + .1, 1.3, 16);
 
 function render(t) {
   push(); K.camera(t, SH);
   if (t < PT.sw) {
     bathroom(t, t >= AT.c1 - .15);
-    K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
+    K.CUBE(320, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35), g1 = t < AT.c1 - .15;
-    if (g1) { const q = q12(t), hx = 410 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; bottle(hx + 6, hy + 30, .75); }
-    K.GUY(410, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [-.9, .2] : g1 ? [.5, -.3] : [.6, -.3], ...(g1 ? {} : { armL: [-150, -330] }) });
-    if (!g1) for (let k = 0; k < 4; k++) fillOnly(ell(545 + (hash(k) - .5) * 26, 1263 + (hash(k * 3) - .5) * 22, 7, 5, 10), 'rgba(232,194,90,.9)', { boil: .2 });
-    K.portalAt(545, 1263, t, 105);
+    if (g1) { const q = q12(t), hx = 470 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; bottle(hx + 6, hy + 30, .75); }
+    K.GUY(470, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [-.9, .2] : g1 ? [.5, -.3] : [.6, -.3], ...(g1 ? {} : { armL: [-150, -330] }) });
+    if (!g1) for (let k = 0; k < 4; k++) fillOnly(ell(605 + (hash(k) - .5) * 26, 1263 + (hash(k * 3) - .5) * 22, 7, 5, 10), 'rgba(232,194,90,.9)', { boil: .2 });
+    K.portalAt(605, 1263, t, 90);
   } else {
     waterBg(t, t > AT.c5 + 1.5 && t < AT.c6 + 5 ? 1 : t > AT.c2 && t < AT.c3 ? .6 : 0);
     // חיידקים על העור (מתחת לטיפה)
@@ -189,7 +231,7 @@ function render(t) {
     skin(t);
     if (t >= AT.c6 + .3) skinBugs(t);
     additives(t);
-    const cx = 210, gx = 320, wi = t >= WI, sur = t >= AT.g5 - .1 && t < AT.c7;
+    const cx = 330, gx = 440, wi = t >= WI, sur = t >= AT.g5 - .1 && t < AT.c7;
     K.CUBE(cx, skinY(cx) + 4, .42, 1, t, { mood: t >= AT.c7 ? 'smug' : K.talking('CUBE', t) ? 'explain' : 'deadpan', device: 1, look: [.5, -.4], point: K.talking('CUBE', t) && t > AT.c3 && t < AT.c3 + 7.4 ? -.9 : null });
     if (wi && t < AT.c6) { const q = q12(t), hx = gx + 150 * .42, hy = skinY(gx) + (-500 + Math.sin(q * 9) * 6) * .42; bottle(hx + 3, hy + 14, .32); }
     K.GUY(gx, skinY(gx) + 4, .42, 1, t, { mood: sur ? 'surprised' : t >= AT.c7 ? 'calm' : wi && t < AT.c6 ? 'proud' : K.talking('GUY', t) ? 'curious' : 'neutral', look: [.6, -.5] });

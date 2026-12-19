@@ -12,7 +12,7 @@ const LIDDOWN = AT.c3 + .3, LOCK = AT.c3 + 1.15;
 const pres = t => eio(seg(t, LOCK + .3, AT.c3 + 5.4));                 // 0 = לחץ האוויר בחוץ, 1 = פי שניים
 const temp = t => t < AT.c4 + 2.2 ? 100 : Math.round(lerp(100, 120, eio(seg(t, AT.c4 + 2.2, AT.c4 + 4.4))));
 const flame = t => t < PT.sw ? (t < AT.g1 + 1.2 ? .5 : 1) : t < AT.c3 ? 1 : t < AT.g3 + .6 ? .55 : t < AT.c6 - .5 ? 1.25 : .45;
-const venting = t => t > AT.c5 + 1.8 && t < AT.c6 - .3;               // השסתום משחרר אדים בשריקה
+const venting = t => t > AT.c5 + 1.4 && t < AT.c6 - .3;               // השסתום משחרר אדים בשריקה
 const timer = t => 1 - .667 * eio(seg(t, AT.c4 + 5.2, AT.c4 + 6.8));   // זמן הבישול: לשליש
 
 // ───────── להבות ─────────
@@ -24,36 +24,103 @@ function flames(cx, y, w, k, t, s = 1) {
 }
 
 // ───────── המטבח (פתיחה) ─────────
-function cooker(x, y, t, s = 1) {   // x = מרכז, y = תחתית הסיר
+const gl = (pts, a = .8, w = 5) => stroke(pts, w, { line: '#ffffff', boil: .1, alpha: a });
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// a real stovetop pressure cooker: polished steel pot with a capsule base, two long handles that line up when the lid is locked,
+// the lid with its locking handle, a weighted pressure regulator, a pressure gauge and a red safety pin
+function cooker(x, y, t, s = 1) {   // x = centre, y = bottom of the pot
   push(); translate(x, y); scale(s);
-  // ידיות
-  shape(rr(-260, -178, 120, 30, 14), { fill: C.black, lw: 6 });
-  shape(rr(140, -150, 90, 30, 14), { fill: C.black, lw: 6 });
-  shape(rr(-150, -200, 300, 200, 26), { fill: C.steel, lw: 8, shade: () => { fillOnly(rect(70, -210, 90, 220), C.steelS, { boil: .3 }); fillOnly(rect(-120, -190, 26, 170), '#e6eaee', { boil: .3 }); } });
-  shape(rect(-160, -214, 320, 22), { fill: C.steelS, lw: 7 });
-  shape(K.spline([[-150, -214], [-90, -262], [90, -262], [150, -214]], true, 6), { fill: C.steel, lw: 7, shade: () => fillOnly(ell(60, -230, 80, 30, 16), C.steelS, { boil: .3 }) });
-  // שסתום משקולת
-  shape(rect(-8, -296, 16, 40), { fill: C.steelD, lw: 5 });
-  push(); translate(0, -296); rotate(venting(t) ? Math.sin(q12(t) * 30) * .25 : 0); shape(rr(-20, -36, 40, 40, 10), { fill: C.black, lw: 6 }); pop();
+  // pot handles: the long one (pot) under the lid's long one, and a short helper handle on the other side
+  shape(rr(140, -168, 250, 34, 16), { fill: C.black, lw: 6, shade: () => { gl([[160, -160], [370, -160]], .35, 4); for (const xx of [220, 300]) stroke([[xx, -166], [xx, -138]], 2, { line: '#454343', boil: 0 }); } });
+  shape(rr(-212, -150, 70, 28, 12), { fill: C.black, lw: 6 });
+  // pot body with reflections of the room and a heavy base
+  shape(rr(-150, -200, 300, 200, 22), { fill: C.steel, lw: 8, shade: () => { fillOnly(rect(70, -210, 90, 220), C.steelS, { boil: .2 }); fillOnly(rect(-104, -200, 34, 200), '#f4f7f9', { boil: 0, alpha: .9 }); fillOnly(rect(-56, -200, 12, 200), '#f4f7f9', { boil: 0, alpha: .6 });
+    fillOnly(rect(-150, -120, 300, 26), C.steelD, { boil: 0, alpha: .25 }); } });
+  shape(rr(-156, -26, 312, 26, 8), { fill: C.steelD, lw: 6, shade: () => gl([[-140, -20], [130, -20]], .5, 3) });
+  // the lid rim (gasket line) and lid dome
+  shape(rect(-160, -214, 320, 20), { fill: C.steelS, lw: 7, shade: () => fillOnly(rect(-160, -198, 320, 4), C.rubber, { boil: 0 }) });
+  shape(K.spline([[-152, -214], [-100, -258], [100, -258], [152, -214]], true, 6), { fill: C.steel, lw: 7, shade: () => { fillOnly(ell(60, -228, 80, 26, 16), C.steelS, { boil: .2 }); gl([[-110, -236], [-30, -250]], .9, 5); } });
+  // lid handle: rides on top of the pot handle (locked)
+  shape(rr(120, -206, 270, 34, 16), { fill: '#3a3838', lw: 6, shade: () => gl([[140, -198], [370, -198]], .4, 4) });
+  shape(rr(150, -214, 40, 14, 5), { fill: C.steelD, lw: 4 });
+  // pressure gauge on the lid
+  shape(rect(-82, -270, 12, 22), { fill: C.steelD, lw: 4 });
+  shape(ell(-76, -296, 30, 30, 24), { fill: '#fbfaf6', lw: 5, shade: () => { fillOnly(K.arc(-76, -296, 24, 24, Math.PI * .8, Math.PI * 1.4, 8).concat([[-76, -296]]), '#57b65a', { boil: 0 }); fillOnly(K.arc(-76, -296, 24, 24, Math.PI * 1.4, Math.PI * 2.2, 8).concat([[-76, -296]]), '#f0b24a', { boil: 0, alpha: .8 }); } });
+  stroke([[-76, -296], [-76 + Math.cos(Math.PI * 1.25) * 20, -296 + Math.sin(Math.PI * 1.25) * 20]], 4, { line: '#c8402e' }); dot(-76, -296, 4);
+  stroke(K.arc(-76, -296, 30, 30, 3.6, 4.6, 8), 3, { line: '#ffffff', boil: 0 });
+  // weighted regulator on its vent pipe, and the red safety pin
+  shape(rect(-7, -292, 14, 36), { fill: C.steelD, lw: 5 });
+  push(); translate(0, -292); rotate(venting(t) ? Math.sin(q12(t) * 30) * .25 : 0); shape(rr(-22, -38, 44, 40, 12), { fill: C.black, lw: 6, shade: () => gl([[-14, -30], [-14, -6]], .5, 3) }); pop();
+  shape(rr(52, -272, 16, 18, 4), { fill: '#d64a3a', lw: 4 });
   pop();
 }
 function kitchen(t) {
-  K.room({ wall: C.wall, floor: '#a9825a', floorS: '#8d6a45', tiles: [760, 1180, C.tiles, C.tilesS] });
+  K.room({ wall: C.wall, floor: '#a9825a', floorS: '#8d6a45', tiles: [800, 1180, C.tiles, C.tilesS] });
   K.counter(-300, 1200, 1180, { col: '#6f8a7a', colS: '#5b7465', slab: '#d8d2c6' });
-  // כיריים: זכוכית שחורה, מבער וכפתורים
-  shape(rect(520, 1168, 380, 16), { fill: C.glass, lw: 6 });
-  for (const [x, on] of [[620, 1], [800, 0]]) shape(rr(x - 26, 1212, 52, 52, 26), { fill: '#e6e2da', lw: 6, shade: () => {} });
+  // a shelf with real jars: pasta, red lentils, rice; glass with highlights and metal lids
+  shape(rect(-60, 720, 420, 18), { fill: '#8a6444', lw: 6, shade: () => fillOnly(rect(-60, 720, 420, 5), '#b08460', { boil: 0 }) });
+  for (const [x, kind] of [[10, 'pasta'], [120, 'lentil'], [230, 'rice']]) {
+    shape(rr(x, 604, 80, 116, 14), { fill: '#e6f1f4', lw: 6, alpha: .95, shade: () => {
+      const top = 640;
+      if (kind === 'pasta') { fillOnly(rect(x + 6, top, 68, 76), '#f6d58a', { boil: 0 }); for (let k = 0; k < 14; k++) { const px = x + 12 + (k % 4) * 16, py = top + 8 + Math.floor(k / 4) * 18; push(); translate(px, py); rotate(hash(k) * 3); shape(rr(-8, -4, 16, 8, 3), { fill: '#f2c160', lw: 2 }); pop(); } }
+      if (kind === 'lentil') { fillOnly(rect(x + 6, top + 10, 68, 66), '#e0662e', { boil: 0 }); for (let k = 0; k < 30; k++) dot(x + 10 + hash(k * 3.1) * 60, top + 14 + hash(k * 7.7) * 58, 4, hash(k) > .5 ? '#f08a4a' : '#c4501e'); }
+      if (kind === 'rice') { fillOnly(rect(x + 6, top + 4, 68, 72), '#f7f3e6', { boil: 0 }); for (let k = 0; k < 34; k++) { const px = x + 10 + hash(k * 2.3) * 60, py = top + 8 + hash(k * 5.9) * 64; stroke([[px - 3, py - 1], [px + 3, py + 1]], 2, { line: '#d8d0b8', boil: 0 }); } }
+      fillOnly(rect(x + 10, 610, 10, 104), '#ffffff', { boil: 0, alpha: .6 }); } });
+    shape(rr(x - 4, 592, 88, 20, 6), { fill: '#b9c0c8', lw: 5, shade: () => gl([[x + 4, 598], [x + 76, 598]], .8, 3) });
+    shape(rr(x + 14, 660, 52, 26, 4), { fill: '#fffaf0', lw: 3 }); }
+  // the hob: black glass with a gas burner, cast-iron pan supports and two knobs
+  shape(rect(520, 1168, 380, 16), { fill: C.glass, lw: 6, shade: () => gl([[530, 1172], [880, 1172]], .3, 3) });
+  for (const [x, on] of [[620, 1], [800, 0]]) shape(ell(x, 1238, 26, 26, 20), { fill: '#e6e2da', lw: 6, shade: () => gl(K.arc(x, 1238, 20, 20, 3.6, 4.6, 8), .9, 3) });
   push(); translate(620, 1238); rotate(t < AT.g1 + 1.2 ? -.4 : 1.9); shape(rect(-5, -22, 10, 24), { fill: INK, lw: 2 }); pop();
   push(); translate(800, 1238); rotate(-.4); shape(rect(-5, -22, 10, 24), { fill: INK, lw: 2 }); pop();
-  shape(rect(600, 1150, 220, 22), { fill: C.grate, lw: 6 });
-  flames(710, 1166, 260, flame(t), t, 1);
-  if (flame(t) > .8) for (const sx of [-1, 1]) flames(710 + sx * 195, 1150, 50, 1, t + 1, 1);   // להבות שמלקקות את הדפנות
-  cooker(710, 1150, t, 1.25);
-  // אדים קלים
-  for (let k = 0; k < 3; k++) { const ph = (t * .4 + k / 3) % 1; stroke(quad([710 + k * 8, 730 - ph * 200], [740 + Math.sin(t * 2 + k) * 30, 660 - ph * 200], [700, 600 - ph * 200]), 6, { line: '#ffffff', alpha: (1 - ph) * .8 }); }
-  // מדף ועליו צנצנות
-  shape(rect(-60, 520, 420, 18), { fill: '#8a6444', lw: 6 });
-  for (const [x, c] of [[20, '#d9a441'], [120, '#b85c3c'], [220, '#7c9a52']]) shape(rr(x, 420, 70, 100, 12), { fill: c, lw: 6, shade: () => fillOnly(rect(x, 420, 70, 24), '#e9e4da', { boil: .3 }) });
+  shape(rr(660, 1150, 100, 18, 6), { fill: '#3a3634', lw: 5 });
+  for (const sx of [-1, 1]) shape([[710 + sx * 60, 1168], [710 + sx * 110, 1168], [710 + sx * 110, 1150], [710 + sx * 70, 1150]], { fill: C.grate, lw: 5 });
+  flames(710, 1150, 110, flame(t), t, .7);
+  cooker(710, 1146, t, .45);
+  // gentle steam from the regulator
+  for (let k = 0; k < 3; k++) { const ph = (t * .4 + k / 3) % 1; stroke(quad([710 + k * 6, 1000 - ph * 160], [730 + Math.sin(t * 2 + k) * 24, 950 - ph * 160], [704, 900 - ph * 160]), 5, { line: '#ffffff', alpha: (1 - ph) * .8 }); }
+  // a cutting board with the dinner: potato, carrot, onion
+  shape(rr(930, 1150, 230, 26, 10), { fill: '#c99a63', lw: 6, shade: () => { fillOnly(rect(930, 1150, 230, 6), '#e3b882', { boil: 0 }); for (let k = 0; k < 3; k++) stroke([[946, 1158 + k * 6], [1140, 1160 + k * 6]], 1.5, { line: '#a97f48', boil: 0 }); } });
+  potato(980, 1126, 34, 0); carrot(1020, 1140, .1, 1.1); onion(1110, 1116, 30);
+}
+// ───────── real food ─────────
+function potato(x, y, r, a) {
+  shape(K.spline([[x - r, y], [x - r * .6, y - r * .7], [x + r * .3, y - r * .8], [x + r, y - r * .2], [x + r * .7, y + r * .6], [x - r * .5, y + r * .6]], true, 6), { fill: '#d9b26a', lw: 5, shade: () => {
+    fillOnly(ell(x + r * .3, y + r * .25, r * .7, r * .4, 14), '#b88d4a', { boil: 0 }); for (let k = 0; k < 5; k++) dot(x - r * .6 + hash(k * 3 + x) * r * 1.2, y - r * .5 + hash(k * 7 + x) * r, 2.5, '#8c6630');
+    fillOnly(ell(x - r * .35, y - r * .4, r * .25, r * .12, 10), '#f6deb0', { boil: 0 }); } });
+}
+function carrot(x, y, a, s = 1) {
+  push(); translate(x, y); rotate(a); scale(s);
+  shape([[-60, -10], [40, -14], [62, 0], [40, 14], [-60, 10]], { fill: '#f08a24', lw: 5, shade: () => { for (const xx of [-34, -8, 18]) stroke([[xx, -10], [xx + 4, -4]], 2, { line: '#c4611a', boil: 0 }); fillOnly(rect(-60, 2, 110, 8), '#d06f18', { boil: 0 }); gl([[-50, -6], [30, -8]], .6, 3); } });
+  for (const k of [-1, 0, 1]) shape([[-60, 0], [-92, k * 16 - 4], [-90, k * 16 + 4]], { fill: '#4fae4a', lw: 3 });
+  pop();
+}
+function onion(x, y, r) {
+  shape(K.spline([[x, y - r * 1.4], [x + r * .9, y - r * .3], [x + r * .8, y + r * .7], [x, y + r * .9], [x - r * .8, y + r * .7], [x - r * .9, y - r * .3]], true, 6), { fill: '#c9733a', lw: 5, shade: () => {
+    for (const k of [-.5, 0, .5]) stroke(quad([x, y - r * 1.3], [x + k * r * 1.6, y], [x + k * r * .4, y + r * .85]), 2, { line: '#9c5224', boil: 0 }); gl([[x - r * .5, y - r * .5], [x - r * .6, y + r * .2]], .5, 4); } });
+  stroke([[x, y - r * 1.4], [x + 4, y - r * 1.8]], 3, { line: '#7a4a24' });
+}
+// a cut potato chunk, a carrot coin and a chicken drumstick, for inside the pot (big)
+function chunkPotato(x, y, r, a) {
+  push(); translate(x, y); rotate(a);
+  shape(K.spline([[-r, -r * .5], [-r * .3, -r * .9], [r * .8, -r * .6], [r, r * .3], [r * .2, r * .8], [-r * .8, r * .6]], true, 5), { fill: '#f3dc9a', lw: 6, shade: () => {
+    fillOnly([[r * .8, -r * .6], [r, r * .3], [r * .2, r * .8], [r * .3, r * .1]], '#d9bd74', { boil: 0 });
+    stroke(K.spline([[-r * 1.05, -r * .45], [-r * .3, -r * .92], [r * .82, -r * .58]], false, 6), 10, { line: '#a8783a', boil: 0 }); stroke(K.spline([[-r * 1.05, -r * .45], [-r * .3, -r * .92], [r * .82, -r * .58]], false, 6), 3, { line: '#c99a58', boil: 0 }); gl([[-r * .4, -r * .3], [r * .2, -r * .35]], .6, 4); for (let k = 0; k < 6; k++) dot(-r * .5 + hash(k * 5 + r) * r, -r * .2 + hash(k * 3 + r) * r * .7, 3, '#e7cd85'); } });
+  pop();
+}
+function carrotCoin(x, y, r, a) {
+  push(); translate(x, y); rotate(a);
+  shape(ell(0, r * .25, r, r * .45, 20), { fill: '#d06f18', lw: 5 });
+  shape(ell(0, 0, r, r * .45, 20), { fill: '#f59a32', lw: 5, shade: () => { shape(ell(0, 0, r * .5, r * .22, 14), { fill: '#ffb347', lw: 2 }); for (let k = 0; k < 8; k++) { const b = k / 8 * TAU; stroke([[Math.cos(b) * r * .52, Math.sin(b) * r * .23], [Math.cos(b) * r * .85, Math.sin(b) * r * .38]], 1.5, { line: '#e07f22', boil: 0 }); } } });
+  pop();
+}
+function drumstick(x, y, a, s = 1) {
+  push(); translate(x, y); rotate(a); scale(s);
+  shape(rr(40, -10, 60, 20, 10), { fill: '#f6efe2', lw: 5 }); shape(ell(104, -10, 14, 12, 10), { fill: '#f6efe2', lw: 4 }); shape(ell(104, 10, 14, 12, 10), { fill: '#f6efe2', lw: 4 });
+  shape(K.spline([[-80, 0], [-60, -46], [0, -44], [50, -14], [50, 14], [0, 44], [-60, 46]], true, 6), { fill: '#c8763a', lw: 6, shade: () => { fillOnly(ell(-10, 18, 60, 22, 16), '#9c5224', { boil: 0 }); gl([[-50, -28], [10, -30]], .6, 5); for (let k = 0; k < 6; k++) dot(-50 + hash(k * 3) * 80, -20 + hash(k * 7) * 40, 2.5, '#8a4a1e'); } });
+  pop();
 }
 
 // ───────── בתוך הסיר ─────────
@@ -81,9 +148,10 @@ function potInside(t) {
   const surf = []; for (let x = X0 + 30; x <= X1 - 30; x += 20) surf.push([x, wv(x)]);
   shape([...surf, [X1 - 30, BOT], [X0 + 30, BOT]], { fill: C.water, lw: 0, line: null, shade: () => fillOnly(rect(X0, BOT - 120, X1 - X0, 120), C.waterS, { boil: .3 }) });
   stroke(surf, 6, { line: C.waterS });
-  // אוכל בתחתית
-  for (const [x, y, r, c, cS] of [[220, 1440, 70, C.potato, C.potatoS], [380, 1460, 60, C.carrot, C.carrotS], [520, 1430, 80, C.potato, C.potatoS], [700, 1455, 64, C.carrot, C.carrotS], [860, 1440, 70, C.potato, C.potatoS], [300, 1340, 55, C.potato, C.potatoS], [620, 1330, 58, C.carrot, C.carrotS]])
-    shape(ell(x, y, r, r * .72, 22, hash(x) * 2), { fill: c, lw: 6, shade: () => fillOnly(ell(x + r * .3, y + r * .3, r * .7, r * .5, 16), cS, { boil: .3 }) });
+  // the food at the bottom: potato chunks, carrot coins, a chicken drumstick
+  drumstick(560, 1440, -.15, 1.4);
+  for (const [x, y, r, a] of [[200, 1450, 64, .3], [860, 1445, 60, -.4], [380, 1330, 52, 1.2], [720, 1340, 50, 2.1]]) chunkPotato(x, y, r, a);
+  for (const [x, y, r, a] of [[330, 1470, 44, .2], [440, 1430, 40, -.3], [760, 1470, 42, .1], [640, 1290, 38, .5], [240, 1350, 38, -.2]]) carrotCoin(x, y, r, a);
   // בועות אדים שנולדות בתחתית ועולות
   const nb = Math.round(10 + 14 * flame(t));
   for (let k = 0; k < nb; k++) { const sp = .45 + .25 * flame(t), ph = (t * sp + hash(k * 4.7)) % 1, x = X0 + 70 + hash(k * 9.1) * (X1 - X0 - 140) + Math.sin(ph * 9 + k) * 12, y = lerp(BOT - 20, WY + 10, ph);
@@ -144,7 +212,7 @@ function thermoIn(t) {
 }
 function clockDial(t, on) {
   if (on <= 0) return;
-  const x = 860, y = 600, r = 66 * on, f = timer(t);
+  const x = 860, y = 890, r = 66 * on, f = timer(t);
   shape(ell(x, y, r + 8, r + 8, 30), { fill: '#fbfaf6', lw: 7 });
   const pts = [[x, y]]; for (let i = 0; i <= 30; i++) { const a = -Math.PI / 2 + i / 30 * TAU * f; pts.push([x + Math.cos(a) * r * .86, y + Math.sin(a) * r * .86]); }
   shape(pts, { fill: '#f0b24a', lw: 5 });
@@ -152,27 +220,27 @@ function clockDial(t, on) {
 }
 
 // ───────── מצלמה ─────────
-const WIDE = [540, 1100, .95];
-const SH = [...K.introShots([560, 1120, 1.02], [480, 1190, 1.38], [710, 1040]),
-  [PT.sw, WIDE, [540, 1090, .98]],
-  [AT.c2 + 1.4, [570, 1050, 1.3], [570, 1040, 1.36]],
+const WIDE = [540, 780, .95];
+const SH = [...K.introShots([590, 1010, .92], [512, 1060, 1.1], [710, 1050]),
+  [PT.sw, [540, 1100, .95], [540, 1090, .98]],
+  [AT.c2 + 1.4, [480, 1050, 1.3], [485, 1040, 1.33]],
   [AT.g2 - .1, [390, 880, 1.9], [390, 880, 1.94]],
-  [AT.c3, [540, 820, 1.0], [540, 840, 1.08]],
-  [AT.c4, [580, 1060, 1.28], [590, 1040, 1.32]],
-  [AT.c4 + 4.9, [700, 900, 1.25], [700, 900, 1.3]],
-  [AT.g3 - .3, WIDE, [540, 1080, 1.0]],
+  [AT.c3, [540, 780, .95], [540, 785, .98]],
+  [AT.c4, [580, 783, 1.0], [590, 775, 1.03]],
+  [AT.c4 + 4.9, [600, 800, .95], [600, 800, .98]],
+  [AT.g3 - .3, WIDE, [540, 775, .97]],
   [AT.g4 - .1, [400, 870, 1.9], [400, 870, 1.95]],
-  [AT.c6 - .6, [520, 1000, 1.15], [520, 990, 1.22]]];
+  [AT.c6 - .6, [520, 800, .95], [520, 795, 1.0]]];
 K.shake(LOCK, .3, 14); K.shake(AT.g4, .5, 12);
 
 function render(t) {
   push(); K.camera(t, SH);
   if (t < PT.sw) {
     kitchen(t);
-    K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
+    K.CUBE(300, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.5] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35);
-    K.GUY(410, 1560, .9, -1, t, { mood: sc ? 'surprised' : t < AT.c1 ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
-    K.portalAt(710, 1040, t, 120);
+    K.GUY(460, 1560, .9, -1, t, { mood: sc ? 'surprised' : t < AT.c1 ? 'proud' : 'neutral', look: sc ? [-.9, -.2] : [.6, -.3] });
+    K.portalAt(710, 1050, t, 90);
   } else {
     potInside(t);
     const p = pres(t), open = t < LOCK;
@@ -203,6 +271,6 @@ const ev = [
   { t: AT.c4 + 2.2, type: 'sweep', dur: 2.2, f0: 300, f1: 800, v: .12 }, { t: AT.c4 + 4.4, type: 'ding', m: 84, v: .3 },
   { t: AT.c4 + 5.2, type: 'tick', v: .5 }, { t: AT.c4 + 6.8, type: 'ding', m: 88, v: .3 },
   { t: AT.g3 + .4, type: 'whoosh', dur: 1.2, v: .45 }, { t: AT.g3 + .5, type: 'bubbles', dur: 7, rate: 14, v: .3 },
-  { t: AT.c5 + 1.8, type: 'hiss', dur: 6, v: .35 }, { t: AT.c5 + 1.9, type: 'sweep', dur: 5.6, f0: 2050, f1: 2150, v: .14 },
+  { t: AT.c5 + 1.4, type: 'hiss', dur: 6, v: .35 }, { t: AT.c5 + 1.5, type: 'sweep', dur: 5.6, f0: 2050, f1: 2150, v: .14 },
 ];
 K.run(render, ev);

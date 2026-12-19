@@ -81,44 +81,133 @@ const PHI = new Float32Array(NS), CX = [], CY = [], CR = [], SPL = [];
 const idx = t => clamp(Math.round((t - T0) / DT), 0, NS - 1);
 
 // ───────── החדר ─────────
-function laundryTowels() {
-  shape(rect(560, 600, 430, 22), { fill: '#8a6340', lw: 6 });
-  [['#4f7fc1', 600, 60], ['#efece4', 610, 46], ['#c8463a', 595, 40]].reduce((y, [c, x, h]) => { shape(rr(x, y - h, 150, h, 10), { fill: c, lw: 5 }); return y - h; }, 600);
-  [['#5f9a5a', 800, 50], ['#e2b53c', 805, 44]].reduce((y, [c, x, h]) => { shape(rr(x, y - h, 140, h, 10), { fill: c, lw: 5 }); return y - h; }, 600);
+// a soft light pool in world coordinates
+function glowAt(x, y, r, col, a = .5) { const [sx, sy] = K.tx(x, y), z = K.zoom(), g = K.g; g.setTransform(1, 0, 0, 1, 0, 0);
+  const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r * z); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.globalAlpha = a; g.fillStyle = gr; g.fillRect(sx - r * z, sy - r * z, 2 * r * z, 2 * r * z); g.globalAlpha = 1; }
+// real clothes: t-shirt, sock, jeans, striped towel (local units, s = half size)
+function garment(kind, s, col) {
+  const S = pts => pts.map(([x, y]) => [x * s, y * s]);
+  if (kind === 0) {   // t-shirt
+    shape(S([[-.3, -.9], [-.12, -.72], [.12, -.72], [.3, -.9], [1, -.52], [.8, -.12], [.55, -.28], [.55, .9], [-.55, .9], [-.55, -.28], [-.8, -.12], [-1, -.52]]), { fill: col, lw: 5, shade: () => {
+      stroke(S([[-.3, -.9], [-.12, -.7], [.12, -.7], [.3, -.9]]), 6, { line: 'rgba(0,0,0,.25)', boil: 0 });
+      stroke(S([[-.55, -.28], [-.55, .2]]), 3, { line: 'rgba(0,0,0,.2)' }); stroke(S([[-.3, .1], [.2, .5]]), 3, { line: 'rgba(0,0,0,.18)' });
+      fillOnly(S([[-.5, -.6], [-.2, -.6], [-.4, .4], [-.5, .4]]), '#ffffff', { boil: 0, alpha: .25 }); } });
+  } else if (kind === 1) {   // sock with cuff, heel and toe
+    shape(S([[-.3, -1], [.3, -1], [.3, .15], [.95, .4], [1, .85], [.2, .92], [-.32, .55]]), { fill: col, lw: 5, shade: () => {
+      fillOnly(S([[-.3, -1], [.3, -1], [.3, -.72], [-.3, -.72]]), '#ffffff', { boil: 0 }); for (let k = 0; k < 3; k++) stroke(S([[-.2 + k * .2, -.98], [-.2 + k * .2, -.74]]), 2, { line: 'rgba(0,0,0,.2)', boil: 0 });
+      fillOnly(S([[-.32, .3], [.05, .55], [.2, .92], [-.32, .55]]), 'rgba(0,0,0,.18)', { boil: 0 }); fillOnly(S([[.7, .38], [1, .5], [1, .85], [.72, .88]]), 'rgba(0,0,0,.18)', { boil: 0 }); } });
+  } else if (kind === 2) {   // jeans
+    shape(S([[-.6, -.95], [.6, -.95], [.72, 1], [.14, 1], [0, -.15], [-.14, 1], [-.72, 1]]), { fill: col, lw: 5, shade: () => {
+      fillOnly(S([[-.6, -.95], [.6, -.95], [.62, -.78], [-.62, -.78]]), 'rgba(0,0,0,.22)', { boil: 0 });
+      for (const sx of [-1, 1]) stroke(S([[.18 * sx, -.78], [.45 * sx, -.45], [.62 * sx, -.6]]), 3, { line: '#e0a23a', boil: 0 });
+      stroke(S([[0, -.78], [0, -.15]]), 3, { line: '#e0a23a', boil: 0 }); dot(0, -.86 * s, 3, '#d8dbe0');
+      stroke(S([[-.42, 0], [-.45, .9]]), 3, { line: 'rgba(255,255,255,.3)' }); stroke(S([[.42, 0], [.45, .9]]), 3, { line: 'rgba(255,255,255,.3)' }); } });
+  } else {   // towel with stripes and fringe
+    shape(rr(-.95 * s, -.6 * s, 1.9 * s, 1.2 * s, .15 * s), { fill: col, lw: 5, shade: () => {
+      for (const x of [-.7, -.6, .55, .65]) fillOnly(rect(x * s, -.6 * s, .07 * s, 1.2 * s), '#ffffff', { boil: 0, alpha: .85 });
+      for (let k = 0; k < 6; k++) stroke(S([[-.8 + k * .32, -.5], [-.75 + k * .32, .5]]), 2, { line: 'rgba(0,0,0,.12)' }); } });
+    for (let k = 0; k < 6; k++) { stroke(S([[-.95, -.5 + k * .2], [-1.08, -.5 + k * .2]]), 3, { line: col }); stroke(S([[.95, -.5 + k * .2], [1.08, -.5 + k * .2]]), 3, { line: col }); }
+  }
+}
+const KIND = [0, 1, 2, 3, 0, 1, 2, 0, 3];
+// a plastic detergent bottle with cap, handle and label
+function bottle(x, y, s, body, cap, label) {
+  push(); translate(x, y); scale(s);
+  shape([[-40, 0], [-40, -120], [-30, -140], [-10, -150], [-10, -170], [14, -170], [14, -150], [36, -140], [44, -120], [44, 0]], { fill: body, lw: 5, shade: () => {
+    fillOnly(rr(-34, -100, 72, 70, 8), label, { boil: 0 }); fillOnly(ell(2, -66, 22, 16, 14), body, { boil: 0 }); fillOnly(ell(2, -66, 10, 7, 10), '#ffffff', { boil: 0 });
+    fillOnly(rect(-34, -130, 8, 120), '#ffffff', { boil: 0, alpha: .45 }); } });
+  shape(rr(-14, -186, 32, 22, 5), { fill: cap, lw: 4 }); for (let k = 0; k < 4; k++) stroke([[-10 + k * 8, -182], [-10 + k * 8, -168]], 2, { line: 'rgba(0,0,0,.3)', boil: 0 });
+  pop();
+}
+function shelfStuff() {
+  // wall shelf on brackets: folded towels and detergents
+  shape(rect(560, 1000, 360, 18), { fill: '#b98a58', lw: 6, shade: () => fillOnly(rect(560, 1000, 360, 6), '#e2b884', { boil: 0 }) });
+  for (const bx of [600, 880]) shape([[bx - 6, 1018], [bx + 6, 1018], [bx + 6, 1070], [bx - 6, 1030]], { fill: '#8a8f96', lw: 4 });
+  [['#3f7fd0', 40], ['#ffffff', 34], ['#e5484d', 36]].reduce((y, [c, h]) => { shape(rr(580, y - h, 150, h, 12), { fill: c, lw: 5, shade: () => { stroke([[590, y - h * .5], [720, y - h * .5]], 2, { line: 'rgba(0,0,0,.15)' }); fillOnly(rect(580, y - h, 150, 6), '#ffffff', { boil: 0, alpha: .4 }); } }); return y - h; }, 1000);
+  bottle(780, 1000, .62, '#2f7bd6', '#f2f2f2', '#ffffff');
+  bottle(856, 1000, .55, '#7fd36a', '#2b8a3a', '#fff4c4');
 }
 function powderBox(x, y, s, a = 0) {
   push(); translate(x, y); rotate(a); scale(s);
-  shape(rect(-55, -80, 110, 150), { fill: C.box, lw: 6, shade: () => { fillOnly(rect(25, -90, 40, 170), C.boxS, { boil: .3 }); fillOnly(ell(0, -5, 34, 34, 20), '#ffffff', { boil: .3 }); fillOnly(ell(0, -5, 20, 20, 16), C.powderB, { boil: .3 }); } });
-  shape([[-55, -80], [55, -80], [40, -104], [-40, -104]], { fill: C.boxS, lw: 5 });
+  shape(rect(-55, -80, 110, 150), { fill: '#f08a24', lw: 6, shade: () => {
+    fillOnly(rect(28, -90, 40, 170), '#c96a12', { boil: .2 });
+    fillOnly(spline([[-55, 10], [-20, -10], [20, 0], [55, -20], [55, 70], [-55, 70]]), '#2f6fd6', { boil: 0 });
+    fillOnly(ell(-6, -30, 30, 30, 22), '#ffffff', { boil: 0 }); fillOnly(ell(-6, -30, 20, 20, 18), '#e33b3b', { boil: 0 });
+    fillOnly(rect(-12, -46, 12, 32), '#ffffff', { boil: 0 }); fillOnly(rect(-22, -36, 32, 12), '#ffffff', { boil: 0 });
+    for (let k = 0; k < 5; k++) dot(-40 + k * 18, 40 + (k % 2) * 8, 5, '#9fd0ff'); } });
+  shape([[-55, -80], [55, -80], [40, -104], [-40, -104]], { fill: '#c96a12', lw: 5 });
+  shape(rr(-22, -98, 44, 10, 5), { fill: '#3a2a1a', lw: 3 });                // handle cut-out
   pop();
 }
-function washerFront(t, boxOnTop) {
-  shape(rr(540, 800, 450, 760, 22), { fill: C.enamel, lw: 8, shade: () => fillOnly(rect(930, 780, 80, 800), C.enamelS, { boil: .3 }) });
-  stroke([[545, 925], [985, 925]], 6);
-  // מגירת האבקה, גדושה מדי
-  shape(rr(562, 836, 170, 72, 10), { fill: '#e7e8e8', lw: 6 }); shape(rr(612, 880, 70, 14, 6), { fill: C.enamelS, lw: 4 });
-  shape(spline([[566, 840], [600, 800], [650, 790], [700, 802], [730, 840]], false), { fill: C.powder, lw: 5, shade: () => { for (let k = 0; k < 14; k++) dot(580 + hash(k) * 140, 805 + hash(k * 3) * 32, 4, C.powderB); } });
-  for (let k = 0; k < 6; k++) dot(580 + hash(k * 7) * 200, 915 + hash(k * 5) * 8, 4, C.powder);
-  shape(rr(770, 846, 86, 36, 8), { fill: '#2f3a3f', lw: 5, shade: () => fillOnly(rect(782, 856, 40, 14), '#7fd18a', { boil: .3 }) });
-  shape(ell(918, 864, 30, 30, 22), { fill: '#cfd3d6', lw: 6 }); stroke([[918, 864], [918 + 18 * Math.cos(-1), 864 + 18 * Math.sin(-1)]], 6);
-  // דלת עגולה: רואים את הכביסה מסתובבת במים
-  const cx = 765, cy = 1230;
-  shape(ell(cx, cy, 182, 182, 48), { fill: '#c9cdd1', lw: 8, shade: () => fillOnly(ell(cx + 60, cy + 30, 150, 170, 30), '#aeb3b8', { boil: .3 }) });
-  shape(ell(cx, cy, 140, 140, 40), { fill: C.glass, lw: 7, shade: () => {
-    fillOnly(rect(cx - 160, cy + 30 + Math.sin(t * 3) * 6, 320, 200), C.water, { boil: .3 });
-    for (let k = 0; k < 5; k++) { const a = t * 1.4 + k * TAU / 5, r = 70 + (k % 2) * 25; fillOnly(ell(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 34, 26, 14), C.cloth[k], { boil: .4 }); }
-    fillOnly(ell(cx - 50, cy - 60, 40, 18, 14), 'rgba(255,255,255,.45)', { boil: .2 }); } });
-  shape(rr(cx + 150, cy - 40, 26, 80, 10), { fill: '#b9bec3', lw: 5 });
-  shape(rect(540, 1500, 450, 60), { fill: C.enamelS, lw: 6 });
-  if (boxOnTop) powderBox(660, 790, .8, .05);
+// real front-loading washer, local units 440 × 624 (feet below)
+const WAS = { x: 600, top: 1188, s: .58 };
+function washerFront(t) {
+  push(); translate(WAS.x, WAS.top); scale(WAS.s);
+  // depth: right side panel, then the cabinet; worktop
+  shape([[440, 4], [476, -16], [476, 610], [440, 624]], { fill: '#c4cad1', lw: 6 });
+  shape(rr(0, 0, 440, 624, 18), { fill: '#f6f7f8', lw: 8, shade: () => { fillOnly(rect(400, 0, 50, 624), '#dde2e7', { boil: .2 }); fillOnly([[30, 130], [70, 130], [20, 560], [0, 560]], '#ffffff', { boil: 0, alpha: .7 }); } });
+  shape([[-8, -14], [444, -14], [478, -28], [30, -28]], { fill: '#e8ebee', lw: 6 });
+  shape(rr(-8, -14, 452, 20, 6), { fill: '#eef0f2', lw: 6 });
+  // control strip: detergent drawer (3 compartments), display, buttons, program dial
+  shape(rect(6, 14, 428, 104), { fill: '#e4e8ec', lw: 4, flat: true });
+  shape(rr(18, 26, 128, 76, 8), { fill: '#f9fafb', lw: 6, shade: () => { fillOnly(rect(18, 26, 128, 12), '#ffffff', { boil: 0 }); } });
+  shape(rr(46, 72, 72, 18, 8), { fill: '#c9cfd6', lw: 4 });                    // finger grip
+  for (const [i, sym] of [[0, 'I'], [1, 'II'], [2, '❀']]) K.text(sym, 40 + i * 40, 50, { font: '800 18px Heebo', fill: '#6b7480' });
+  shape(rr(176, 36, 112, 50, 8), { fill: '#1c2228', lw: 5, shade: () => fillOnly(rect(176, 36, 112, 8), '#3a444e', { boil: 0 }) });
+  K.text('1:25', 232, 62, { font: '800 30px Heebo', fill: '#7cf0a0' });
+  dot(190, 48, 4, '#ffb340'); dot(274, 48, 4, '#5ad1ff');
+  for (let k = 0; k < 4; k++) shape(rr(178 + k * 28, 94, 22, 12, 6), { fill: k === 0 ? '#5ad1ff' : '#c9cfd6', lw: 3 });
+  // program dial: chrome ring, ticks, knob with pointer
+  const dx = 368, dy = 66, ang = -2.2 + Math.min(1, t / 4) * 1.4;
+  for (let k = 0; k < 14; k++) { const a = -Math.PI * 1.2 + k * Math.PI * 1.4 / 13; dot(dx + Math.cos(a) * 50, dy + Math.sin(a) * 50, 3.5, k % 3 ? '#8a939c' : '#2f6fd6'); }
+  shape(ell(dx, dy, 40, 40, 26), { fill: '#c9d0d7', lw: 6, shade: () => fillOnly(ell(dx - 12, dy - 14, 16, 8, 12), '#ffffff', { boil: 0, alpha: .9 }) });
+  shape(ell(dx, dy, 28, 28, 22), { fill: '#eef1f4', lw: 5 });
+  stroke([[dx, dy], [dx + Math.cos(ang) * 24, dy + Math.sin(ang) * 24]], 6, { line: '#2f3a44' });
+  stroke([[6, 120], [434, 120]], 5);
+  // door: chrome ring, rubber gasket, tinted glass with clothes and water tumbling inside
+  const cx = 214, cy = 352;
+  shape(ell(cx + 6, cy + 8, 168, 168, 48), { fill: '#d5dbe1', lw: 6 });                 // bezel shadow
+  shape(ell(cx, cy, 160, 160, 48), { fill: '#b8c1ca', lw: 8, shade: () => {
+    fillOnly(ell(cx, cy, 150, 150, 44), '#dfe5ea', { boil: 0 });
+    fillOnly(ell(cx + 40, cy + 50, 150, 150, 44), '#9aa5b0', { boil: 0, alpha: .6 });
+    stroke(K.arc(cx, cy, 152, 152, Math.PI * 1.05, Math.PI * 1.45, 12), 8, { line: '#ffffff', boil: 0 }); } });
+  shape(ell(cx, cy, 124, 124, 40), { fill: '#2a2e33', lw: 6 });
+  shape(ell(cx, cy, 110, 110, 40), { fill: '#a9c9dc', lw: 5, alpha: .96, shade: () => {
+    fillOnly(ell(cx, cy, 110, 110, 40), '#5d7c90', { boil: 0, alpha: .55 });
+    for (let k = 0; k < 18; k++) dot(cx + Math.cos(k * .7 + t * 1.4) * 70, cy + Math.sin(k * .7 + t * 1.4) * 70, 4, '#3a4a56');   // drum holes
+    fillOnly(rect(cx - 120, cy + 34 + Math.sin(t * 3) * 6, 240, 120), '#5fa8d8', { boil: .2, alpha: .85 });
+    for (let k = 0; k < 4; k++) { const a = t * 1.4 + k * TAU / 4, r = 54 + (k % 2) * 16; push(); translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); rotate(a * 1.3); garment(KIND[k], 30, C.cloth[k]); pop(); }
+    for (let k = 0; k < 6; k++) dot(cx - 60 + hash(k) * 120, cy + 40 + hash(k * 3) * 50, 5, '#ffffff');
+    fillOnly([[cx - 80, cy - 40], [cx - 40, cy - 90], [cx - 20, cy - 80], [cx - 60, cy - 26]], '#ffffff', { boil: 0, alpha: .55 });
+    fillOnly([[cx + 20, cy + 70], [cx + 60, cy + 40], [cx + 66, cy + 50], [cx + 30, cy + 80]], '#ffffff', { boil: 0, alpha: .35 }); } });
+  shape(rr(cx + 140, cy - 44, 24, 88, 10), { fill: '#a6b0ba', lw: 5, shade: () => fillOnly(rect(cx + 140, cy - 44, 8, 88), '#e8edf1', { boil: 0 }) });   // door handle
+  for (const hy of [cy - 70, cy + 50]) shape(rr(cx - 176, hy, 22, 22, 4), { fill: '#a6b0ba', lw: 4 });                                       // hinges
+  // service flap for the pump filter, kick plate, adjustable feet
+  shape(rr(330, 556, 90, 46, 8), { fill: '#eef0f2', lw: 5 }); shape(rr(360, 586, 30, 8, 4), { fill: '#a6b0ba', lw: 3 });
+  stroke([[6, 540], [434, 540]], 4, { line: '#c9d0d7' });
+  for (const fx of [40, 390]) { shape(rr(fx - 18, 620, 36, 18, 4), { fill: '#2c3035', lw: 5 }); shape(rr(fx - 10, 610, 20, 14, 3), { fill: '#a6b0ba', lw: 3 }); }
+  pop();
+}
+function basket(t) {
+  // wicker basket with clothes spilling out
+  push(); translate(130, 1560);
+  for (let k = 0; k < 3; k++) { push(); translate(-60 + k * 50, -200 + (k % 2) * 10); rotate(-.4 + k * .4); garment(KIND[k + 4], 36, C.cloth[k + 4]); pop(); }
+  push(); translate(80, -150); rotate(.9); garment(1, 34, '#e2b53c'); pop();
+  shape([[-110, 0], [-130, -190], [130, -190], [110, 0]], { fill: '#c8a46a', lw: 7, shade: () => {
+    for (let k = 0; k < 6; k++) stroke([[-130, -170 + k * 30], [130, -170 + k * 30]], 4, { line: '#a07c42' });
+    for (let k = 0; k < 9; k++) stroke([[-110 + k * 28, -190], [-100 + k * 26, 0]], 3, { line: '#b08c52' });
+    fillOnly(rect(80, -190, 60, 190), '#a07c42', { boil: .2, alpha: .5 }); } });
+  shape(rr(-138, -204, 276, 22, 10), { fill: '#d8b77d', lw: 6 });
+  pop();
 }
 function laundryRoom(t, boxOnTop) {
-  K.room({ wall: '#e6e8e3', floor: '#b9b2a6', floorS: '#a39b8d', tiles: [700, 1500, '#eef2f2', '#cfd8d9'], base: '#eef2f2' });
-  laundryTowels();
-  // סל כביסה
-  shape([[-40, 1560], [-60, 1330], [150, 1330], [130, 1560]], { fill: '#d2b98a', lw: 7, shade: () => { for (let k = 0; k < 5; k++) stroke([[-55 + k * 4, 1370 + k * 40], [145 - k * 4, 1370 + k * 40]], 4, { line: '#b39a6a' }); } });
-  for (let k = 0; k < 4; k++) shape(ell(-20 + k * 45, 1325 - (k % 2) * 14, 40, 26, 16), { fill: C.cloth[k + 2], lw: 5 });
-  washerFront(t, boxOnTop);
+  K.room({ wall: '#e6ecef', floor: '#b9b2a6', floorS: '#a39b8d', tiles: [880, 1500, '#ffffff', '#cfd8d9'], base: '#eef2f2' });
+  shelfStuff();
+  basket(t);
+  K.groundShadow(745, 1560, 200);
+  washerFront(t);
+  if (boxOnTop) powderBox(690, 1150, .55, .05);
 }
 
 // ───────── בתוך המכונה ─────────
@@ -168,16 +257,24 @@ function struts(t, o) {
     stroke([top, mid], 22, { line: INK }); stroke([top, mid], 12, { line: '#c6ccd2' });
     shape([[mid[0] - 16, mid[1] - 10], [mid[0] + 16, mid[1] - 10], [b[0] + 16, b[1]], [b[0] - 16, b[1]]], { fill: '#3b4248', lw: 6 });
   }
-  shape(rr(470, 1370, 140, 110, 20), { fill: '#4b5259', lw: 7, shade: () => { for (let k = 0; k < 4; k++) stroke([[480, 1392 + k * 22], [600, 1392 + k * 22]], 4, { line: '#3a4046' }); } });
-  shape(rect(500, 1470, 80, 30), { fill: C.baseS, lw: 5 });
+  // suspension springs from the cabinet top to the tub
+  for (const [ax, bx] of [[150, 230], [930, 850]]) { const by = tubTopY(bx) + 20 + o[1], b0 = [bx + o[0], by], a0 = [ax, 140], pts = [];
+    for (let k = 0; k <= 16; k++) { const u = k / 16, px = lerp(a0[0], b0[0], u), py = lerp(a0[1], b0[1], u), nx = -(b0[1] - a0[1]), ny = b0[0] - a0[0], L = Math.hypot(nx, ny), w = (k === 0 || k === 16) ? 0 : (k % 2 ? 16 : -16);
+      pts.push([px + nx / L * w, py + ny / L * w]); }
+    stroke(pts, 12, { line: INK }); stroke(pts, 6, { line: '#c6ccd2' }); dot(a0[0], a0[1], 10, '#5d656d'); dot(b0[0], b0[1], 10, '#5d656d'); }
+  // motor: steel can with cooling slots, copper windings showing, bolted bracket, wires
+  shape(rr(450, 1360, 180, 120, 22), { fill: '#6e767e', lw: 7, shade: () => {
+    fillOnly(rect(450, 1360, 180, 18), '#a3abb3', { boil: 0 });
+    for (let k = 0; k < 4; k++) { shape(rr(470 + k * 38, 1392, 22, 60, 8), { fill: '#262a2e', lw: 3 }); fillOnly(rr(474 + k * 38, 1400, 14, 44, 6), '#c87a3a', { boil: .2 }); } } });
+  shape(ell(450, 1420, 20, 44, 18), { fill: '#9aa2ab', lw: 5 }); dot(450, 1420, 8, '#3b4248');
+  for (const bx of [470, 610]) { shape(rr(bx - 14, 1472, 28, 28, 4), { fill: '#3b4248', lw: 4 }); dot(bx, 1486, 5, '#c6ccd2'); }
+  stroke(quad([630, 1400], [700, 1380], [760, 1440]), 5, { line: '#d83a2a' }); stroke(quad([630, 1420], [690, 1410], [740, 1470]), 5, { line: '#2f6fd6' });
 }
-function cloth(x, y, r, s, col, d, res) {
+function cloth(i, x, y, r, s, col, d, res) {
   push(); translate(x, y); rotate(r);
-  const pts = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, rad = s * (.75 + .45 * hash(col.charCodeAt(3) + k * 1.7)); pts.push([Math.cos(a) * rad * 1.25, Math.sin(a) * rad * .8]); }
-  shape(spline(pts, true, 5), { fill: col, lw: 6, shade: () => {
-    stroke([[-s * .6, -s * .1], [s * .5, s * .15]], 4, { line: 'rgba(0,0,0,.18)' });
-    if (d > .02) for (let k = 0; k < 3; k++) dot(-s * .4 + k * s * .4, (k % 2 ? 8 : -6), 7 * d, '#6b4a2a');
-    if (res > .02) for (let k = 0; k < 6; k++) dot(-s * .7 + hash(k) * s * 1.4, -s * .4 + hash(k * 3) * s * .8, 5 * res, '#ffffff'); } });
+  garment(KIND[i], s, col);
+  if (d > .02) for (let k = 0; k < 3; k++) shape(ell(-s * .35 + k * s * .35, (k % 2 ? 8 : -6), 9 * d, 6 * d, 10), { fill: '#6b4a2a', lw: 0, stroke: false, alpha: .85 });
+  if (res > .02) for (let k = 0; k < 7; k++) dot(-s * .6 + hash(k) * s * 1.2, -s * .4 + hash(k * 3) * s * .8, 5 * res, '#ffffff');
   pop();
 }
 function foamField(t, top, x0, x1, y1, seed = 0, rmax = 34, n = 140) {
@@ -217,7 +314,7 @@ function machine(t) {
     // בועות חום
     if (heatOn(t)) for (let k = 0; k < 14; k++) { const ph = (t * .7 + hash(k)) % 1, y = lerp(1160, wl + 10, ph); if (y > wl) shape(ell(410 + hash(k * 3) * 260 + Math.sin(ph * 9 + k) * 8, y, 7, 7, 10), { fill: '#d6f0fb', lw: 3 }); }
     // הכביסה
-    for (let i = 0; i < NCL; i++) cloth(CX[i][s], CY[i][s], CR[i][s], 50 + (i % 3) * 8, C.cloth[i], clothDirt(t), residue(t));
+    for (let i = 0; i < NCL; i++) cloth(i, CX[i][s], CY[i][s], CR[i][s], 52 + (i % 3) * 8, C.cloth[i], clothDirt(t), residue(t));
     // קצף
     if (ft != null) foamField(t, ft, TC[0] - TR, TC[0] + TR, EMPTY, 0, 34);
     // התזות מים כשהכביסה נופלת
@@ -251,40 +348,41 @@ function foamSpill(t) {
 }
 
 // ───────── מצלמה ─────────
-const TOP = 330, FLOOR = 1500;
-const WIDE = [540, 870, .95];
-const SH = [...K.introShots([570, 1120, 1.0], [450, 1190, 1.38], [765, 1230]),
-  [PT.sw, WIDE, [540, 860, .98]],
-  [AT.c2 - .2, [500, 640, 1.15], [500, 630, 1.2]],
-  [AT.g2 - .1, [715, 230, 2.1], [715, 230, 2.15]],
-  [AT.c3, [500, 1080, 1.22], [500, 1075, 1.26]],
-  [AT.c3 + 5.1, [610, 1110, 2.0], [610, 1110, 2.05]],
+const TOP = 330, FLOOR = 1500, DOOR = [WAS.x + 214 * WAS.s, WAS.top + 352 * WAS.s];
+const WIDE = [540, 790, .72];
+const SH = [...K.introShots([560, 1150, 1.0], [510, 1200, 1.15], DOOR),
+  [PT.sw, WIDE, [540, 790, .75]],
+  [AT.c2 - .2, [600, 450, .9], [600, 440, .94]],
+  [AT.g2 - .1, [715, 140, 2.1], [715, 140, 2.15]],
+  [AT.c3, [540, 900, .8], [540, 895, .83]],
   [AT.c4, [720, 1130, 1.22], [720, 1120, 1.26]],
-  [AT.g3 - .1, [860, 1330, 2.1], [860, 1330, 2.15]],
-  [AT.c5, [540, 900, .98], [540, 900, 1.02]],
-  [AT.g4 - .15, [715, 230, 2.1], [715, 230, 2.15]],
-  [AT.c6, [540, 620, 1.12], [540, 610, 1.16]],
-  [AT.g5 - .05, [730, 230, 2.4], [730, 230, 2.44]],
-  [AT.c7 - .6, [710, 220, 1.9], [710, 220, 2.0]]];
+  [AT.g3 - .1, [800, 1330, 2.1], [800, 1330, 2.15]],
+  [AT.c5, [540, 860, .9], [540, 860, .94]],
+  [AT.g4 - .15, [715, 140, 2.1], [715, 140, 2.15]],
+  [AT.c6, [540, 400, .95], [540, 395, .98]],
+  [AT.g5 - .05, [730, 140, 2.4], [730, 140, 2.44]],
+  [AT.c7 - .6, [710, 140, 1.9], [710, 140, 2.0]]];
 K.shake(AT.g5, .4, 14);
 
 function cast(t) {
-  if (t < AT.c3) return { c: [645, TOP, .42, 1], g: [780, TOP, .42, -1] };
-  if (t < AT.c4) return { c: [160, FLOOR, .42, 1], g: [270, FLOOR, .42, 1] };
-  if (t < AT.c5) return { c: [800, FLOOR, .4, 1], g: [890, FLOOR, .4, -1], gs: 1 };
-  if (t < SPIN1) return { c: [160, FLOOR, .42, 1], g: [270, FLOOR, .42, 1] };
-  return { c: [645, TOP, .42, 1], g: [780, TOP, .42, -1] };
+  const top = { c: [645, TOP, .42, 1], g: [780, TOP, .42, -1] }, left = { c: [300, FLOOR, .42, 1], g: [410, FLOOR, .42, 1] };
+  if (t < AT.c2 - .2) return left;
+  if (t < AT.c3) return top;
+  if (t < AT.c4) return left;
+  if (t < AT.c5) return { c: [700, FLOOR, .4, 1], g: [800, FLOOR, .4, -1] };
+  if (t < AT.g4 - .15) return left;
+  return top;
 }
 
 function render(t) {
   push(); K.camera(t, SH);
   if (t < PT.sw) {
     laundryRoom(t, t >= AT.c1 - .15);
-    K.CUBE(190, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
+    K.CUBE(320, 1560, 1.0, 1, t, { mood: t < AT.c1 ? 'deadpan' : 'explain', device: K.deviceOut(t), press: K.devicePress(t), look: t < AT.c1 ? [.7, -.3] : [.6, -.2] });
     const sc = seg(t, PT.open + .1, PT.open + .35), g1 = t < AT.c1 - .15;
-    if (g1) { const q = q12(t), hx = 410 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; powderBox(hx + 8, hy - 30, .75, .15); }
-    K.GUY(410, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [.9, -.2] : g1 ? [.5, -.3] : [.6, -.3] });
-    K.portalAt(765, 1230, t, 140);
+    if (g1) { const q = q12(t), hx = 470 + 150 * .9, hy = 1560 + (-500 + Math.sin(q * 9) * 6) * .9; powderBox(hx + 8, hy - 30, .75, .15); }
+    K.GUY(470, 1560, .9, g1 ? 1 : -1, t, { mood: sc ? 'surprised' : g1 ? 'proud' : 'neutral', look: sc ? [.9, -.2] : g1 ? [.5, -.3] : [.6, -.3] });
+    K.portalAt(DOOR[0], DOOR[1], t, 80);
   } else {
     backdrop();
     plumbing(t);
