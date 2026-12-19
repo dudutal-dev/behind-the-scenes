@@ -1,0 +1,29 @@
+אסלה (תלת־ממד ריאליסטי): המים שעומדים באסלה (מאחורי הקלעים). חומרים של צד שלישי
+
+דמות הבחור
+- Microsoft Rocketbox Avatar Library, הדמות Male_Adult_08 ותנועות מוקלטות (motion capture). רישיון MIT.
+  https://github.com/microsoft/Microsoft-Rocketbox
+- המשקפיים והקובייה בנויים בקוד (blender/toilet_film.py).
+
+חדר הרחצה
+- "Modern Bathroom" מאת dylanheyes, רישיון CC-BY-4.0.
+  https://sketchfab.com/3d-models/modern-bathroom-9ba7e0a094694335bd8f4656611c0676
+
+תאורה
+- מפת סביבה venice_sunset מ-Poly Haven, CC0.
+
+האסלה בחתך
+- בנויה בקוד (blender/toilet_film.py).
+
+רינדור
+- Blender (Cycles), רישיון GPL. הסקריפט מריץ את Blender כספריית Python.
+
+קולות
+- ElevenLabs, מודל eleven_v3. הבחור: Dorian. הקובייה: Danit, מוגבהת בעריכה.
+  השימוש כפוף לתנאי השירות של ElevenLabs.
+
+גופנים
+- Heebo, Oded Ezer ואחרים. SIL Open Font License 1.1.
+
+מוזיקה ואפקטים
+- מקוריים, מסונתזים בקוד (kit/mix.py).
