@@ -81,9 +81,9 @@ class Guy:
             e = empty('eye', s.head); e.location = (sx * 8.0, -14.4, 25.2); bm = bmesh.new(); add_ball(bm, (0, 0, 0), (6.0, 5.6, 6.9), 32, 20); finish(bm, 'ew', white, e)
             g = empty('gaze', e); bm = bmesh.new(); add_ball(bm, (0, -4.05, 0), (3.5, 1.95, 3.9), 28, 16, mi=0); add_ball(bm, (0, -4.95, 0), (2.05, 1.3, 2.35), 24, 14, mi=1); finish(bm, 'ir', [iris, pup], g)
             bm = bmesh.new(); add_ball(bm, (-1.2, -6.1, 1.5), .75, 12, 8); h = finish(bm, 'hl', hl, e); h.visible_shadow = False
-            lids = []
+            lids = []; hold = empty('lids', e); hold.scale = (6.5, 6.75, 7.4); h['lit'] = 1; e['hl'] = h.name
             for up in (1, -1):
-                bm = bmesh.new(); add_ball(bm, (0, 0, 0), (6.5, 6.15, 7.4), 32, 20); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, -up), clear_outer=True); lids.append(finish(bm, 'lid', skin2 if up > 0 else skin, e))
+                bm = bmesh.new(); add_ball(bm, (0, 0, 0), 1, 32, 20); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, -up), clear_outer=True); lids.append(finish(bm, 'lid', skin2 if up > 0 else skin, hold))
             bm = bmesh.new(); tube_mesh(bm, [((k - 4) / 4 * 5.2, -1.2 - (1 - ((k - 4) / 4) ** 2) * 1.6, (1 - ((k - 4) / 4) ** 2) * 1.6) for k in range(9)], [.75, 1.1, 1.35, 1.45, 1.45, 1.4, 1.3, 1.05, .7], 10); b = finish(bm, 'brow', hair, s.head); s.eyes.append((sx, e, g, lids, b))
         bm = bmesh.new()
         for sx in (-1, 1): add_torus(bm, (sx * 8.7, -21.6, 24.6), 8.0, .85, (0, 1, 0), 1.03, 1., 48, 12); tube_mesh(bm, [(sx * 16.8, -21, 25.6), (sx * 20.8, -15, 25.4), (sx * 22.2, -2, 24.6)], [.75, .75, .7], 10)
@@ -114,7 +114,7 @@ class Guy:
             o = s.hands[shape][sx]; o.matrix_local = M; o.hide_render = False
         set_mesh(s.arms, bm)
         for sx, e, g, lids, b in s.eyes:
-            lx, lz = p['look']; g.rotation_euler = (lz * -.42, 0, lx * .48); L = p['lid']
+            lx, lz = p['look']; g.rotation_euler = (lz * -.42, 0, lx * .48); L = p['lid']; bpy.data.objects[e['hl']].hide_render = L > .62; g.location.y = .5 * seg(L, .6, .9)
             lids[0].rotation_euler = (lerp(-1.02, .12, L), 0, 0); lids[1].rotation_euler = (lerp(1.12, .12, clamp(L * 1.02 if L > .8 else L * .25 + p['smile'] * .16)), 0, 0)
             bz = 35.4 + p['brow'] * 2.6; b.location = s.surf(sx * 8.6, bz, -.3); b.location.x = sx * 8.6; b.rotation_euler = (.1, sx * (.1 + p['bang'] * .3), sx * .32)
         # mouth
@@ -135,9 +135,9 @@ class Cube:
         for sx in (-1, 1):
             e = empty('ceye', s.body); e.location = (sx * 12.6, s.F + 1.2, 55); bm = bmesh.new(); add_ball(bm, (0, 0, 0), (9.6, 5.2, 11.2), 36, 22); finish(bm, 'cew', white, e)
             g = bpy.data.objects.new('ciris', None); link(g, e); bm = bmesh.new(); add_ball(bm, (0, 0, 0), (5.4, 1.5, 6.4), 28, 16); finish(bm, 'cir', iris, g); bm = bmesh.new(); add_ball(bm, (-1.8, -1.3, 2.5), 1.35, 12, 8); add_ball(bm, (1.9, -1.2, -2.2), .65, 10, 7); h = finish(bm, 'chl', hl, g); h.visible_shadow = False
-            lids = []
+            lids = []; hold = empty('clids', e); hold.scale = (10.3, 7.3, 11.9); e['hl'] = h.name
             for up in (1, -1):
-                bm = bmesh.new(); add_ball(bm, (0, 0, 0), (10.3, 6.0, 11.9), 36, 22); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, -up), clear_outer=True); lids.append(finish(bm, 'clid', o2 if up > 0 else o1, e))
+                bm = bmesh.new(); add_ball(bm, (0, 0, 0), 1, 36, 22); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, -up), clear_outer=True); lids.append(finish(bm, 'clid', o2 if up > 0 else o1, hold))
             bm = bmesh.new(); tube_mesh(bm, [((k - 4) / 4 * 6.5, 0, (1 - ((k - 4) / 4) ** 2) * 1.6) for k in range(9)], [.8, 1.2, 1.5, 1.6, 1.6, 1.6, 1.5, 1.2, .8], 10); b = finish(bm, 'cbrow', o2, s.body); s.eyes.append((sx, e, g, lids, b))
         s.mouth = blank('c_mouth', [dark, teeth, tongue], s.body); s.hands = {k: {q: hand_mesh('ch_%s%d' % (k, q), o2, *a) for q in (-1, 1)} for k, a in dict(rest=(.42,), open=(.12, False, .2), point=(.4, True), fist=(1.15, False, .03)).items()}
         for d in s.hands.values():
@@ -154,7 +154,7 @@ class Cube:
             F = (Vector(F).normalized() * .75 + d * .45).normalized(); N = Vector(N); N = (N - F * N.dot(F)).normalized(); T = F.cross(N) * (1 if key == 'R' else -1); M = Matrix((F, T, N)).transposed().to_4x4() @ Matrix.Scale(.92, 4); M.translation = H - d * .5; o = s.hands[shape][sx]; o.matrix_local = M; o.hide_render = False
         set_mesh(s.arms, bm)
         for sx, e, g, lids, b in s.eyes:
-            lx, lz = p['look']; x, z = lx * 3.4, lz * 3.8; q = max(.05, 1 - (x / 9.6) ** 2 - (z / 11.2) ** 2); g.location = (x, -5.2 * math.sqrt(q) - .15, z); g.rotation_euler = (-z * .05, 0, x * .06); L = p['lid']
+            lx, lz = p['look']; x, z = lx * 3.4, lz * 3.8; q = max(.05, 1 - (x / 9.6) ** 2 - (z / 11.2) ** 2); g.location = (x, -5.2 * math.sqrt(q) - .15, z); L = p['lid']; g.location.y += .6 * seg(L, .6, .9); g.rotation_euler = (-z * .05, 0, x * .06); bpy.data.objects[e['hl']].hide_render = L > .62
             lids[0].rotation_euler = (lerp(-1.05, .12, L), 0, 0); lids[1].rotation_euler = (lerp(1.15, .12, clamp(L if L > .8 else L * .2 + p['smile'] * .18)), 0, 0); b.location = (sx * 12.8, s.F - .4, 70.2 + p['brow'] * 2.4); b.rotation_euler = (0, sx * (.05 + p['bang'] * .3), 0)
         o, w, sm = p['open'], p['wide'], p['smile']; surf = lambda x, z, off: Vector((x, s.F - off, z)); W = 7.6 * (1 + .14 * sm) * w; cz = 34.5; bm = bmesh.new()
         if o < .06: tube_mesh(bm, [surf((k - 6) / 6 * W, cz + sm * 2.4 * ((k - 6) / 6) ** 2 - .6 * sm, .1) for k in range(13)], [.45, .65] + [.8] * 9 + [.65, .45], 8, mi=0)

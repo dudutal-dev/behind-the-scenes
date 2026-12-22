@@ -89,6 +89,7 @@ def acting(keys, poses, t, who):
     for k in range(int(t / 2.9) - 1, int(t / 2.9) + 2):
         tb = k * 2.9 + h1(k + ph * 7) * 1.6; bl = max(bl, 1 - abs(t - tb - .07) / .085 if abs(t - tb - .07) < .085 else 0)
     if not hard and i > 0 and abs(a[2]['head'][0] - b[2]['head'][0]) + abs(a[2]['yaw'] - b[2]['yaw']) > .3: bl = max(bl, 1 - abs(t - b[0] - .13) / .09)
+    lt = os.environ.get('LID'); bl = float(lt) if lt else bl
     p.update(R=out[0], L=out[1], open=clamp(o * .95), wide=lerp(.8, 1.08, br) if o > .06 else 1., lid=clamp(max(bl, p['lidb'] + .06 * tk * math.sin(t * 2))), turn=turn, tk=tk)
     return p
 GPOS, CPOS = Vector((-.45, -2.75, 0)), Vector((.52, -2.88, 0))
@@ -214,7 +215,7 @@ SHOTS = [(0, lambda t: mv(t, 0, 4.5, (V((.9, -10.4, 1.25)), V((.05, -2.8, 1.42))
   (SH1, lambda t: mv(t, AT['c8'] + 3.4, DUR - .3, (V((-.7, -9.6, 1.35)), V((.05, -2.8, 1.2)), 2.42, .55), (V((2.6, -16.6, 6.4)), V((.1, 0, 2.1)), 10.8, 1.4), lambda u: eio(u)))]
 CUTS += [s for s, _ in SHOTS[1:]]
 def set_cam(t):
-    p, tg, w, N = [f for s, f in SHOTS if t >= s - 1e-6][-1](t); sway = V((math.sin(t * .7) * .012, 0, math.sin(t * .9 + 1) * .01)) * w * .4; p = p + sway
+    p, tg, w, N = [f for s, f in SHOTS if t >= s - 1e-6][-1](t) if not os.environ.get('LID') else (V((.1, -8, 1.1)), V((.05, -2.8, 1.05)), 1.7, .9); sway = V((math.sin(t * .7) * .012, 0, math.sin(t * .9 + 1) * .01)) * w * .4; p = p + sway
     k = math.exp(-(t - X) / .28) if t > X else (math.exp(-(t - T3) / .25) * .6 if T3 < t < T3 + 1.5 else 0); tg = tg + V((math.sin(t * 71), 0, math.cos(t * 83))) * .02 * k * w * .5
     d = (tg - p).length; cam.location = p; cam.rotation_euler = (tg - p).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 36 * d / w; dof = cam.data.dof; dof.focus_distance = d
     # the camera is a macro lens over a model: scale the aperture with the shot so the blur looks alike in every framing
