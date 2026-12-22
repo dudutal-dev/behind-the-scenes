@@ -1,0 +1,61 @@
+# Renders a film's Blender frames on GitHub's free runners, split into parallel parts.
+# To start: change films/render-job.json and push. The frames come back as artifacts (deleted after 3 days).
+name: render-film
+on:
+  push:
+    branches: ["claude/fervent-gauss-x72rfi"]
+    paths: ["films/render-job.json"]
+permissions:
+  contents: read
+concurrency:
+  group: render-film
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false, sparse-checkout: films/render-job.json, sparse-checkout-cone-mode: false }
+      - id: p
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re
+          j = json.load(open("films/render-job.json")); film, a, b, n = j["film"], int(j["from"]), int(j["to"]), int(j["parts"])
+          assert re.fullmatch(r"[a-z0-9-]+", film) and 1 <= a <= b <= 5000 and 1 <= n <= 20
+          assert re.fullmatch(r"\d+x\d+", j["size"]) and 1 <= int(j["spp"]) <= 256
+          N = b - a + 1; n = min(n, N); cut = [a + N * k // n for k in range(n + 1)]
+          print("matrix=" + json.dumps({"include": [dict(film=film, part=k, a=cut[k], b=cut[k + 1] - 1, size=j["size"], spp=int(j["spp"])) for k in range(n)]}))
+          PY
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      FILM: ${{ matrix.film }}
+      A: ${{ matrix.a }}
+      B: ${{ matrix.b }}
+      SIZE: ${{ matrix.size }}
+      SPP: ${{ matrix.spp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false, sparse-checkout: "films/${{ matrix.film }}\nfilms/_kit" }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with: { python-version: "3.11" }
+      - name: Blender
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libx11-6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libxext6
+          echo "bpy==5.0.1 --hash=sha256:79c6e421f53ea24a5961d86eefb8141798eee708682415eb4f5a952c2abdeb8b" > "$RUNNER_TEMP/r.txt"
+          pip install -q --no-deps --require-hashes -r "$RUNNER_TEMP/r.txt" && pip install -q numpy==1.26.4
+      - name: Render
+        run: |
+          nproc; date
+          python -I "films/$FILM/blender/film.py" "$RUNNER_TEMP/frames" "$A" "$B" 1 "$SIZE" "$SPP" | grep --line-buffered -E "FRAME|Error|Traceback"
+          date; test "$(ls "$RUNNER_TEMP/frames" | wc -l)" = "$((B - A + 1))"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: "${{ matrix.film }}-${{ matrix.part }}", path: "${{ runner.temp }}/frames", retention-days: 3, compression-level: 0 }
