@@ -20,9 +20,9 @@ def talk(who, t): return max([0.] + [min(seg(t, AT[k] - .1, AT[k] + .2), 1 - seg
 
 # ───────── story beats ─────────
 T1, I1 = 10.7, 23.3                                    # rocket 1: launch, lands in the field
-T2 = 28.2; T3 = AT['c5'] + 1.05; X = AT['c6'] + 3.75    # rocket 2: launch; interceptor launch; detonation beside it
+T2 = 26.5; T3 = AT['c5'] + 1.05; X = AT['c6'] + 3.75    # rocket 2: launch; interceptor launch; detonation beside it
 SH0 = AT['c7'] + 2.55; SH1 = AT['c8'] - .55              # inside the shelter
-PRED1 = AT['c3'] + 1.0; PRED2 = T2 + .75
+PRED1 = AT['c3'] + 1.0; PRED2 = T2 + .7
 def arc(a, b, h, u): p = a.lerp(b, u); p.z += 4 * h * u * (1 - u); return p
 G = lambda v, dz=0.: Vector((v.x, v.y, ground_z(v.x, v.y) + dz))
 
@@ -35,9 +35,9 @@ arc1 = lambda u: arc(S0, FI, 4.1, u); arc2 = lambda u: arc(S0, TO, 5.3, u); MEET
 u1 = lambda t: clamp((t - T1) / (I1 - T1)); u2 = lambda t: max(0., (t - T2) / (X - T2)) * U2
 grey = mat('rk', '#aeb7bd', .4, .25); red = mat('rkn', '#b3382c', .4, coat=.4); dk = mat('rkf', '#3d444c', .5); wh = mat('tm', '#f0ede2', .35, coat=.5); wn = mat('tmn', '#39424c', .3, coat=.6); wf = mat('tmf', '#d98f35', .45)
 R1 = make_missile('rk1', .62, .046, grey, red, dk); R2 = make_missile('rk2', .62, .046, grey, red, dk); TM = make_missile('tamir', .66, .036, wh, wn, wf, True)
-puffs = Puffs(420); cy = Dots('cy', 46, '#18b4ff', 3.2); am = Dots('am', 54, '#ffb21f', 3); rd = Dots('rd', 54, '#ff2414', 3.4); sp = Dots('sp', 70, '#ff8a1e', 7); frag = []
+puffs = Puffs(420); cy = Dots('cy', 46, '#0a9cff', 2.2); am = Dots('am', 54, '#ff9d10', 1.8); rd = Dots('rd', 54, '#ff1408', 1.7); sp = Dots('sp', 70, '#ff8a1e', 7); frag = []
 bm = bmesh.new(); add_box(bm, (0, 0, 0), (1, .6, .35), .08); fr = finish(bm, 'frag', dk); frag = [link(bpy.data.objects.new('f%d' % i, fr.data)) for i in range(26)]; fr.hide_render = True
-rG = [ring('rG%d' % i, 1, .028, '#28e070', 2.6) for i in range(2)]; rR = [ring('rR%d' % i, 1, .022, '#ff2414', 3.4) for i in range(2)]; waves = [ring('w%d' % i, 1, .018, '#20b8ff', 2.4) for i in range(5)]; prox = ring('prox', 1, .02, '#9df0ff', 7)
+rG = [ring('rG%d' % i, 1, .028, '#28e070', 2.6) for i in range(2)]; rR = [ring('rR%d' % i, 1, .022, '#ff1408', 1.7) for i in range(2)]; waves = [ring('w%d' % i, 1, .018, '#20b8ff', 2.4) for i in range(5)]; prox = ring('prox', 1, .02, '#9df0ff', 7)
 coreM = emat('core', '#ff8a2a', 0); nt_ = coreM.node_tree; lw_ = nt_.nodes.new('ShaderNodeLayerWeight'); lw_.inputs['Blend'].default_value = .45; cr_ = nt_.nodes.new('ShaderNodeValToRGB'); cr_.color_ramp.elements[0].color = (1, .8, .42, 1); cr_.color_ramp.elements[0].position = .15; cr_.color_ramp.elements[1].color = (1, .16, .02, 1); cr_.color_ramp.elements[1].position = .8; nt_.links.new(lw_.outputs['Facing'], cr_.inputs[0]); nt_.links.new(cr_.outputs[0], nt_.nodes['Emission'].inputs['Color'])
 cme = puffs.me[1].copy(); cme.materials[0] = coreM; core = link(bpy.data.objects.new('core', cme)); core.visible_shadow = False; core2 = link(bpy.data.objects.new('core2', core.data)); boom = point('boom', (0, 0, 0), 0, '#ff9a45', .25); boom2 = point('boom2', (0, 0, 0), 0, '#ff9a45', .25); flash = point('flash', (0, 0, 0), 0, '#ffb36b', .15); siren = point('siren', (0, 0, 0), 0, '#ff5a2a', .1)
 key = area('key', (-5, -7, 8), (0, 0, .6), 3.5, 620, '#b9ccff'); warm = area('warm', (7, 3, 4.5), (0, 0, .5), 3, 480, '#ff9e6b'); fill = area('fill', (3.5, -9, 3), (0, -2.5, .9), 2.6, 330, '#ffe6d0'); rim = area('rim', (-3.5, 1.5, 4.2), (0, -2.8, 1), 1.6, 150, '#ff86b0')
@@ -64,13 +64,13 @@ W = math.radians
 GK = [K(-1, 'hips', yaw=.12, smile=.8, brow=.4, head=(.05, -.05, .04)), K(.35, 'show', yaw=.15, smile=.8, brow=.6, head=(0, -.05, -.05)), K(2.75, 'both', yaw=.1, smile=.9, brow=.9, head=(.1, -.06, .06)),
   K(AT['c1'] - .1, 'hips', yaw=.35, head=(.35, .16, .05), look=(.5, -.4), smile=.3), K(AT['c1'] + 1.5, 'rest', yaw=.4, head=(.35, .16, .1), look=(.5, -.4), smile=-.1, brow=.7), K(9.2, 'rest', yaw=2.7, head=(.15, -.2, 0), brow=.6),
   K(AT['g2'] - .35, 'back', yaw=.25, head=(.3, 0, .08), look=(.3, .05), smile=.05, brow=.8), K(END['g2'] + .1, 'rest', yaw=2.5, head=(0, -.1, 0)),
-  K(T2 + 1.2, 'head', yaw=.1, head=(.12, -.08, .05), look=(.2, .35), smile=-.6, brow=1.3, bang=-.6, lean=-.05, lidb=-.08), K(AT['c5'] + .2, 'rest', yaw=2.7, head=(0, -.25, 0)),
+  K(AT['g3'] - .3, 'head', yaw=.1, head=(.12, -.08, .05), look=(.2, .35), smile=-.6, brow=1.3, bang=-.6, lean=-.05, lidb=-.08), K(AT['c5'] + .2, 'rest', yaw=2.7, head=(0, -.25, 0)),
   K(AT['g4'] - .35, 'up', yaw=.3, head=(.28, -.12, .06), look=(.5, -.1), smile=.05, brow=.9), K(AT['c6'] - .1, 'rest', yaw=2.7, head=(0, -.4, 0)),
   K(AT['g5'] - 1.2, 'heart', yaw=.1, head=(0, -.06, .06), smile=.8, brow=.4, lidb=.2), K(AT['g5'] + .1, 'heart', yaw=.15, head=(.1, .03, -.06), smile=1., brow=.5, lidb=.35), K(AT['c7'] - .02, 'heart', yaw=.35, head=(.35, .16, 0), look=(.5, -.4), smile=-.2, brow=1., lidb=-.05), K(AT['c7'] + .9, 'rest', yaw=.4, head=(.35, .16, .08), look=(.5, -.4), smile=-.3, brow=.6),
   K(SH0, 'rest', yaw=.15, head=(.1, -.12, 0), look=(.2, .5), smile=-.2, brow=.8), K(SH0 + 1.6, 'rest', yaw=.25, head=(.3, .14, .05), look=(.5, -.3), smile=.3, brow=.4),
   K(SH1, 'rest', yaw=.2, head=(.25, .1, .04), look=(.4, -.3), smile=.5, brow=.3), K(AT['c8'] + 3.6, 'hips', yaw=.1, head=(.05, -.05, .06), smile=.9, brow=.6), K(END['c8'] + .9, 'rest', yaw=2.8, head=(0, -.25, 0), smile=.6)]
 CK = [K(-1, 'rest', yaw=-.15, head=(0, 0, 0), look=(-.5, .5), smile=0, lidb=.45), K(2.6, 'hips', yaw=-.25, look=(-.7, .6), smile=-.1, lidb=.5, brow=-.4), K(AT['c1'] - .15, 'one', yaw=-.1, look=(-.15, .15), smile=.3, brow=.6), K(AT['c1'] + 1.0, 'both', yaw=-.15, look=(-.35, .3), smile=.4, brow=.4), K(AT['c1'] + 2.9, 'back', yaw=-.1, look=(0, .1), smile=.7, brow=.8),
-  K(9.35, 'rest', yaw=-2.7), K(AT['g2'] - .3, 'rest', yaw=-.3, look=(-.6, .6), smile=.4, lidb=.15), K(END['g2'] + .1, 'rest', yaw=-2.6), K(T2 + 1.3, 'rest', yaw=-.2, look=(-.3, .7), smile=-.2, brow=1, lidb=0), K(AT['c5'] + .2, 'rest', yaw=-2.7),
+  K(9.35, 'rest', yaw=-2.7), K(AT['g2'] - .3, 'rest', yaw=-.3, look=(-.6, .6), smile=.4, lidb=.15), K(END['g2'] + .1, 'rest', yaw=-2.6), K(AT['g3'] - .3, 'rest', yaw=-.2, look=(-.3, .7), smile=-.2, brow=1, lidb=0), K(AT['c5'] + .2, 'rest', yaw=-2.7),
   K(AT['g4'] - .35, 'rest', yaw=-.3, look=(-.6, .6), smile=.4), K(AT['c6'] - .1, 'rest', yaw=-2.7), K(AT['g5'] - 1.2, 'rest', yaw=-.2, look=(-.5, .6), smile=.1, lidb=.35), K(AT['c7'] - .2, 'stop', yaw=-.15, look=(-.4, .5), smile=0, brow=.2, bang=.5, lidb=.12), K(AT['c7'] + 1.0, 'both', yaw=-.1, look=(-.1, .2), smile=.1, brow=.5),
   K(SH0, 'show', yaw=-.05, look=(-.1, .1), smile=.3, brow=.4), K(SH0 + 1.7, 'rest', yaw=-.15, look=(-.4, .5), smile=.6), K(SH1, 'one', yaw=-.05, look=(0, .1), smile=.5, brow=.5), K(AT['c8'] + 1.5, 'both', yaw=0, look=(0, .1), smile=.6, brow=.5), K(AT['c8'] + 3.5, 'back', yaw=.05, look=(0, .1), smile=.9, brow=.8), K(END['c8'] + 1.0, 'rest', yaw=-2.8, smile=.6)]
 CUTS = []
@@ -95,7 +95,7 @@ GPOS, CPOS = Vector((-.45, -2.75, 0)), Vector((.52, -2.88, 0))
 def pose_actors(t, sh):
     off = Vector((0, 0, 0)); p = acting(GK, GP, t, 'GUY'); hy, hp, hr = p['head']; tk = p['tk']
     p['head'] = (hy + .05 * math.sin(t * 2.3) * tk + .02 * math.sin(t * .9), hp + .045 * math.sin(t * 6.1) * tk + .015 * math.sin(t * 1.3), hr + .035 * math.sin(t * 3.1) * tk)
-    base = Vector((-.55, -2.45, .04)) if sh else G(GPOS); p.update(pos=base + Vector((0, 0, .07 * p['turn'])), bob=.35 * math.sin(t * 1.9) - .8 * p['open'] * .3 - 1.2 * (1 - abs(p['turn'])) * 0, shift=.35 * math.sin(t * .8), twist=.04 * math.sin(t * 1.7) * tk + p['yaw'] * .0, tilt=p['tilt'] + .012 * math.sin(t * .8)); guy.pose(p, t)
+    nod = talk('CUBE', t) * max(0, math.sin(t * 5.6)) * (1 if (t * .37) % 1 < .42 else 0); p['head'] = (p['head'][0], p['head'][1] + .09 * nod, p['head'][2]); base = Vector((-.55, -2.45, .04)) if sh else G(GPOS); p.update(pos=base + Vector((0, 0, .07 * p['turn'])), bob=.35 * math.sin(t * 1.9) - .8 * p['open'] * .3 - 1.2 * (1 - abs(p['turn'])) * 0, shift=.35 * math.sin(t * .8), twist=.04 * math.sin(t * 1.7) * tk + p['yaw'] * .0, tilt=p['tilt'] + .012 * math.sin(t * .8)); guy.pose(p, t)
     q = acting(CK, CP, t, 'CUBE'); tk = q['tk']; b = abs(math.sin(t * 4.6)) * tk
     base = Vector((.62, -2.5, .04)) if sh else G(CPOS); q.update(pos=base + Vector((0, 0, .13 * q['turn'])), bob=1.6 * b + .3 * math.sin(t * 2.1), sq=.045 * (b - .5) * tk + .012 * math.sin(t * 2.1) - .08 * max(0, math.sin(2 * math.pi * min(1, q['turn'])) * 0), twist=.05 * math.sin(t * 2.4) * tk, tilt=.035 * math.sin(t * 2.9) * tk); cube.pose(q, t)
 
@@ -105,18 +105,18 @@ def missile(m, p, d, burn, t, on=True):
     o, f, l = m; o.hide_render = not on; f.hide_render = not (on and burn > .02)
     if on: orient(o, p, d); f.scale = (1, 1, 1); k = (.85 + .3 * h1(int(t * 24) * 3.7)) * burn; f.scale = (min(1, .5 + burn), min(1, .5 + burn), max(.05, k)); f.location = (0, 0, -(1 - max(.05, k)) * o['h'])
     l.data.energy = 26 * burn if on else 0
-def trail(path, t, t0, t1, dt, r, life, seed):
+def trail(path, t, t0, t1, dt, r, life, seed, back=.3):
     """cotton puffs left behind along path(time)"""
     n = int((min(t, t1) - t0) / dt)
     for i in range(max(0, n + 1)):
         ts = t0 + i * dt; a = t - ts
         if a < 0 or a > life: continue
-        s = r * (.35 + .65 * eo(clamp(a / .9))) * (1 - eio(seg(a, life * .5, life))) * (.75 + .5 * h1(i + seed)); p = path(ts); w = r * .5 * min(1, a * .7); puffs.put(p + Vector(((h1(i * 3 + seed) - .5) * w * 2 + a * .012, (h1(i * 5 + seed) - .5) * w * 2, (h1(i * 7 + seed) - .5) * w * 2)), s)
+        s = r * (.16 + .84 * eo(clamp(a / 1.1))) * (1 - eio(seg(a, life * .5, life))) * (.75 + .5 * h1(i + seed)); p = path(ts) - flight(path, max(ts, t0 + .04)) * back; w = r * .5 * min(1, a * .7); puffs.put(p + Vector(((h1(i * 3 + seed) - .5) * w * 2 + a * .012, (h1(i * 5 + seed) - .5) * w * 2, (h1(i * 7 + seed) - .5) * w * 2)), s)
 def blast(P, t, x, k, co, lt, n, seed):
     a = t - x; on = 0 <= a < 7; co.hide_render = not (0 <= a < .36); lt.data.energy = 0
     if not on: return
     r = k * (.14 + .52 * eo(clamp(a / .12))) * (1 - eio(seg(a, .08, .36))); co.location = P; co.scale = (r + 1e-3,) * 3; lt.location = P; lt.data.energy = k * k * (1500 * math.exp(-a / .11) + 260 * math.exp(-a / .8))
-    if co is core: set_em(coreM, 9 * math.exp(-a / .1) + 1.6)
+    if co is core: set_em(coreM, 2. * math.exp(-a / .08) + .9)
     for i in range(n):
         z = 1 - 2 * (i + .5) / n; q = math.sqrt(1 - z * z); g_ = i * 2.39996; d = Vector((q * math.cos(g_), q * math.sin(g_), z)); R = k * (.12 + .92 * eo(clamp(a / 1.5))) * h1(i + seed) ** .42; s = k * (.30 - .12 * h1(i + seed)) * (.6 + .6 * h1(i * 3 + seed)) * eo(clamp((a - .06) / .42)) * (1 - eio(seg(a, 1.6 + h1(i) * 1.5, 4.6 + h1(i) * 2)))
         puffs.put(P + d * R + Vector((0, 0, .03 * a)), s, i % 4 == 0)
@@ -126,7 +126,7 @@ MD = (B.launcher, B.tilt)
 bpy.context.view_layer.update(); MW = B.tilt.matrix_world.copy(); MOUTH = MW @ B.mouth; TDIR = (MW.to_3x3() @ Vector((0, 0, 1))).normalized(); ENDP = MEET + Vector((.17, -.12, -.36))
 def tam(ts):
     w = clamp((ts - T3) / (X - T3)); w = w + .10 * w * (1 - w); p0, p1, p2, p3 = MOUTH - TDIR * .25, MOUTH + TDIR * 2.3, ENDP + Vector((1.1, -.7, -1.7)), ENDP; p = bez(p0, p1, p2, p3, w)
-    k = math.sin(math.pi * seg(w, .22, .62)) ** 2; return p + Vector((-.34, .1, .05)) * k * math.sin(math.tau * seg(w, .22, .62) * .9)
+    k = math.sin(math.pi * seg(w, .22, .62)) ** 2; return p + Vector((-.2, .06, .03)) * k * math.sin(math.tau * seg(w, .22, .62) * .9)
 P0 = Vector((.95, 3.3, 3.3)); X0 = .75
 def tam0(ts): return bez(MOUTH, MOUTH + TDIR * 1.4, P0 + Vector((-.2, -.3, -1.6)), P0, clamp((ts + 1.6) / (X0 + 1.6)))
 def flight(path, t, e=.03): return (path(t + e) - path(t - e)).normalized()
@@ -144,12 +144,12 @@ def effects(t):
     if I1 <= t < I1 + 5:
         for i in range(30): a = t - I1; g_ = i * 2.4; puffs.put(FI + Vector((math.cos(g_) * .62 * h1(i), math.sin(g_) * .62 * h1(i), (.15 + 1.0 * h1(i * 5)) * (1 if i % 2 else .3))) * eo(clamp(a / .8)), .19 * (.6 + .6 * h1(i * 7)) * eo(clamp(a / .35)) * (1 - eio(seg(a, 1.4, 4.4))), i % 3 == 0)
     # rocket 2 and the interceptor
-    p2 = lambda ts: arc2(u2(ts) if ts > T2 + .6 else u2(T2 + .6) * seg(ts, T2, T2 + .6) ** 1.6); on = T2 <= t < X + .05; missile(R2, p2(t) if on else S0, flight(p2, max(T2 + .04, t)), (1 - seg(t, T2 + 4.0, T2 + 4.4)) if on else 0, t, on)
+    p2 = lambda ts: arc2(u2(ts) if ts > T2 + .6 else u2(T2 + .6) * seg(ts, T2, T2 + .6) ** 1.6); on = T2 <= t < X + .05; missile(R2, p2(t) if on else S0, flight(p2, max(T2 + .04, t)), (1 - seg(t, T2 + 4.6, T2 + 5.0)) if on else 0, t, on)
     if T2 <= t < X + 6:
-        trail(p2, t, T2, T2 + 4.2, .06, .1, 8, 21)
+        trail(p2, t, T2, T2 + 4.8, .06, .1, 8, 21)
     on = T3 <= t < X; missile(TM, tam(t) if on else MOUTH, flight(tam, clamp(t, T3 + .05, X - .05)), 1. if on else 0, t, on); flash.data.energy = 0
     if T3 <= t < X + 7:
-        a = t - T3; trail(tam, t, T3 + .1, X, .075, .078, 10.5, 31); flash.location = MOUTH; flash.data.energy = 420 * math.exp(-a / .16) + (40 * math.exp(-a / .8))
+        a = t - T3; trail(tam, t, T3 + .1, X, .06, .072, 10.5, 31, .42); flash.location = MOUTH; flash.data.energy = 420 * math.exp(-a / .16) + (40 * math.exp(-a / .8))
         if a < 6:
             for i in range(26):
                 g_ = i * 2.4; dn = i % 2; d = (Vector((math.cos(g_) * .8, math.sin(g_) * .8, .15 * h1(i))) if dn else TDIR * (.3 + .5 * h1(i)) + Vector((math.cos(g_), math.sin(g_), 0)) * .22); o_ = LAUNCH + Vector((.05, 0, .16)) if dn else MOUTH; puffs.put(o_ + d * eo(clamp(a / 1.1)) * (.8 if dn else .7), .17 * (.6 + .6 * h1(i * 3)) * eo(clamp(a / .4)) * (1 - eio(seg(a, 2.2, 5.6))))
@@ -159,6 +159,7 @@ def effects(t):
     for i, o in enumerate(frag):
         o.hide_render = not (0 <= a < 5)
         if 0 <= a < 5: d = Vector((h1(i * 3) - .3, h1(i * 5) - .6, h1(i * 7) - .4)).normalized(); o.location = MEET + d * (1.6 + 1.4 * h1(i)) * .62 * (1 - math.exp(-a * 1.3)) + Vector((.1 * a, 0, -.13 * a * a)); s = (.05 + .07 * h1(i * 9)) * (1 - seg(a, 3, 5)); o.scale = (s, s, s); o.rotation_euler = (a * 4 * h1(i), a * 5 * h1(i + 3), i)
+    bs = clamp([f for s_, f in SHOTS if t >= s_ - 1e-6][-1](t)[2] / 5.6, .85, 1.9)      # beads keep their size on screen
     # radar: waves out, cyan beads where the rocket was measured, amber/red beads where it will go
     tr = None
     if T1 + .9 <= t < I1: tr = p1(t); u = u1(t); tt = T1
@@ -170,9 +171,9 @@ def effects(t):
         if not w.hide_render: d = tr - RP; orient(w, RP + d * (ph * .96 + .03), d); s = .12 + .42 * math.sin(math.pi * min(1, ph)) ** .7; w.scale = (s, s, s * .7)
     if tr:
         P_ = arc1 if tt == T1 else arc2; k = 0; uu = .075 if tt == T1 else .045
-        while uu < u - .012: cy.put(P_(uu), .034 * (1 + 1.3 * math.exp(-(u - uu) * 60))); uu += .026 if tt == T1 else .021
+        while uu < u - .012: cy.put(P_(uu), bs * .032 * (1 + 1.3 * math.exp(-(u - uu) * 60))); uu += .026 if tt == T1 else .021
         st = PRED1 if tt == T1 else PRED2; g_ = eio(seg(t, st, st + (1.7 if tt == T1 else .8))); pool = am if tt == T1 else rd; uu = math.ceil(u / .022) * .022 + .044
-        while uu < u + (1 - u) * g_ and g_ > 0: pool.put(P_(uu), .026 + .008 * math.sin(t * 9 - uu * 60)); uu += .022
+        while uu < u + (1 - u) * g_ and g_ > 0: pool.put(P_(uu), bs * .03 + .008 * math.sin(t * 9 - uu * 60)); uu += .022
     for rs, on, c, st, R0 in ((rG, PRED1 + 1.6 < t < I1 + 1.2, FI, PRED1 + 1.6, .92), (rR, PRED2 + .7 < t < X + .3, TO, PRED2 + .7, 1.55)):
         for i, r in enumerate(rs):
             r.hide_render = not on
@@ -184,7 +185,7 @@ def effects(t):
     B.radar.rotation_euler.z = math.radians(200) + .16 * math.sin(t * .8)
     # the siren
     s = SH0 - .1 < t < SH1; set_em(B.lamp, 0); siren.data.energy = 0
-    if s: a = t * 5.2; siren.location = (1.9 * math.cos(a), -4.4 + 1.1 * math.sin(a), 1.7); siren.data.energy = 85
+    if s: a = t * 5.2; siren.location = (1.9 * math.cos(a), -4.4 + 1.1 * math.sin(a), 1.7); siren.data.energy = 48
 
 # ───────── camera ─────────
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); link(cam); sc.camera = cam; cam.data.sensor_fit = 'HORIZONTAL'; cam.data.sensor_width = 36; cam.data.dof.use_dof = True; cam.data.dof.aperture_blades = 0; cam.data.clip_start = .05
@@ -203,8 +204,8 @@ SHOTS = [(0, lambda t: mv(t, 0, 4.5, (V((.9, -10.4, 1.25)), V((.05, -2.8, 1.42))
   (AT['g2'] - .2, lambda t: mv(t, AT['g2'], AT['c4'], (V((1.0, -9.6, 1.4)), V((.05, -2.8, 1.2)), 2.42, .55), (V((.9, -9.4, 1.4)), V((.05, -2.8, 1.19)), 2.36, .55))),
   (END['g2'] + .12, lambda t: mv(t, AT['c4'], I1 + 1.6, (V((.5, -2.2, 2.35)), V((-.75, 2.9, 1.35)), 4.3, 1.1), (V((.3, -1.9, 2.1)), V((-.75, 2.9, 1.0)), 3.9, 1.1))),
   (I1 + 1.5, lambda t: mv(t, I1 + 1.5, T2, (V((-2.6, -2.8, 3.1)), V((-1.0, .35, .72)), 2.6, .8), (V((-2.2, -2.7, 3.4)), V((-1.05, .35, .78)), 2.15, .8))),
-  (T2 - .25, lambda t: mv(t, T2, AT['c5'], (V((.6, -15.4, 7.0)), V((-.2, 0, 1.95)), 10.6, 1.4), (V((.9, -14.6, 6.8)), V((-.1, 0, 1.95)), 10.2, 1.4))),
-  (AT['g3'] + .62, lambda t: mv(t, AT['g3'], AT['c5'], (V((-.2, -9.7, 1.3)), V((.05, -2.8, 1.2)), 2.42, .55), (V((-.15, -9.0, 1.3)), V((.05, -2.8, 1.18)), 2.32, .55), lambda u: u)),
+  (T2 - .15, lambda t: mv(t, T2 + .2, AT['g3'], (V((-1.9, -7.6, 3.2)), V((-3.0, 2.4, 1.9)), 5.4, 1.3), (V((.9, -9.9, 4.4)), V((-.2, 1.6, 2.0)), 8.5, 1.3))),
+  (AT['g3'] - .1, lambda t: mv(t, AT['g3'], AT['c5'], (V((-.2, -9.7, 1.3)), V((.05, -2.8, 1.2)), 2.42, .55), (V((-.15, -9.0, 1.3)), V((.05, -2.8, 1.18)), 2.32, .55), lambda u: u)),
   (AT['c5'] - .1, lambda t: mv(t, T3 + .35, T3 + 1.5, mv(t, AT['c5'], T3, (V((1.3, -3.6, 1.7)), V((-1.0, .4, .95)), 2.3, .8), (V((1.4, -3.7, 1.6)), V((-1.0, .4, 1.2)), 2.6, .8)), follow(t))),
   (AT['g4'] - .2, lambda t: mv(t, AT['g4'], AT['c6'], (V((-.9, -9.6, 1.05)), V((.05, -2.8, 1.23)), 2.45, .55), (V((-.8, -9.4, 1.05)), V((.05, -2.8, 1.22)), 2.38, .55))),
   (AT['c6'] - .15, close),
@@ -220,7 +221,7 @@ def set_cam(t):
     dof.aperture_fstop = N * (cam.data.lens / 110) * .9
 
 # ───────── render ─────────
-r = sc.render; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = SPP; c.use_adaptive_sampling = False; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.max_bounces = 4; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 1; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 30; c.use_light_tree = True; c.seed = 7
+r = sc.render; r.engine = 'CYCLES'; c = sc.cycles; c.device = 'CPU'; c.samples = SPP; c.use_adaptive_sampling = False; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.max_bounces = 4; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 1; c.caustics_reflective = False; c.caustics_refractive = False; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 30; c.use_light_tree = True; c.denoising_prefilter = os.environ.get('PF', 'ACCURATE'); c.seed = 7
 r.resolution_x, r.resolution_y = RES; r.resolution_percentage = 100; r.use_persistent_data = True; r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 95; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35; r.threads_mode = 'FIXED' if os.environ.get('TH') else 'AUTO'; r.threads = int(os.environ.get('TH', 4))
 from bpy_extras.object_utils import world_to_camera_view as w2c
 def meta(t):
@@ -232,7 +233,7 @@ def frame(t, path, render=True):
     for o in shel.children_recursive: o.hide_render = not sh
     shelL.data.energy = 30 if sh else 0; pose_actors(t, sh); effects(t); set_cam(t); near = cam.data.lens / cam.data.dof.focus_distance
     fill.data.energy = 330 if not sh else 45; rim.data.energy = 150 if not sh else 0; key.data.energy = 620 if not sh else 170
-    alone = CUTS[1] <= t < CUTS[2] or CUTS[4] <= t < CUTS[6] or CUTS[8] <= t < CUTS[9] or CUTS[10] <= t < CUTS[11]
+    alone = CUTS[1] <= t < CUTS[2] or CUTS[4] <= t < CUTS[7] or CUTS[8] <= t < CUTS[9] or CUTS[10] <= t < CUTS[11]
     for a_ in (guy, cube): a_.root.location.z -= 30 if alone else 0
     bpy.context.view_layer.update(); m = meta(t)
     if render: r.filepath = path; bpy.ops.render.render(write_still=True)

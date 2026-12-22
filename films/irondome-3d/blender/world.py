@@ -197,6 +197,23 @@ def build_land():
             for a in range(3): add_ball(bm, (x + rnd.uniform(-.05, .05) * s, y + rnd.uniform(-.05, .05) * s, z + (.2 + .07 * a) * s), (.13 - .02 * a) * s, 12, 8, mi=k)
     finish(bm, 'trees', tr + [trunk])
 
+    # foreground life: grass tufts, tiny flowers, pebbles
+    blade = [mat('blade0', '#6fa550', .8), mat('blade1', '#4c8a49', .8)]; fl = [mat('fl0', '#fff3e0', .6), mat('fl1', '#ff7f9f', .6), mat('fl2', '#ffd24a', .6)]; peb = mat('peb', '#b8a994', .8)
+    bm = bmesh.new(); rnd = random.Random(9)
+    for i in range(760):
+        a = rnd.uniform(math.pi * 1.0, math.pi * 2.0) if i % 5 else rnd.uniform(0, math.pi); q = 4.85 * math.sqrt(rnd.random()); x, y = q * math.cos(a), q * math.sin(a)
+        if any((Vector((x, y)) - Vector(p[:2])).length < .27 for p in r1 + r2) or any((Vector((x, y)) - Vector(c_[:2])).length < .95 for c_ in (LAUNCH, RADAR, CABIN)) or (Vector((x, y)) - FIELD.xy).length < 1.25 or (.95 < x < 4 and .6 < y < 3.6): continue
+        if abs(y + 2.85) < .22 and -.75 < x < .95: continue
+        z = ground_z(x, y); s_ = rnd.uniform(.6, 1.25); k = rnd.randrange(2)
+        for j in range(5):
+            g_ = rnd.uniform(0, math.tau); o = Vector((math.cos(g_), math.sin(g_), 0)); b0 = Vector((x, y, z)) + o * .012; h_ = rnd.uniform(.05, .095) * s_; tube_mesh(bm, [b0 - Vector((0, 0, .01)), b0 + o * .01 + Vector((0, 0, h_ * .55)), b0 + o * .035 * s_ + Vector((0, 0, h_))], [.0085, .007, .0025], 5, caps=False, mi=k)
+        if i % 6 == 0:
+            c_ = Vector((x + .03, y - .02, z + .10 * s_)); add_cyl(bm, (c_.x, c_.y, z - .01), c_, .004, n=5, mi=1); m_ = 2 + rnd.randrange(3)
+            for j in range(5): add_ball(bm, c_ + Vector((math.cos(j * 1.257), math.sin(j * 1.257), .15)) * .014, .011, 8, 6, mi=m_)
+            add_ball(bm, c_ + Vector((0, 0, .008)), .008, 8, 6, mi=4 if m_ != 4 else 2)
+        if i % 11 == 0: add_ball(bm, (x - .06, y, z + .008), (rnd.uniform(.02, .045), rnd.uniform(.02, .04), .018), 10, 7, mi=5)
+    finish(bm, 'tufts', blade + fl + [peb])
+
 def build_town():
     walls = [mat('w%d' % i, c, .7) for i, c in enumerate(('#efe3cc', '#e2b48c', '#cfd9dc', '#d98f6c', '#f0d9a4'))]; roof = mat('roof', '#b9b2a6', .8); win_on = emat('winon', '#ff9f35', 2.4); win_off = mat('winoff', '#2b3a5e', .15, spec=.8)
     white = mat('tank', '#f4f4f0', .4); solar = mat('solar', '#1d2f5a', .15, coat=1); M = walls + [roof, win_on, win_off, white, solar]

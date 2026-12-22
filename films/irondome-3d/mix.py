@@ -6,7 +6,7 @@ D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, "/root/lemo-o
 import sfx
 from sfx import SR, t_, env_exp, bp, lp, hp, noise, norm, add
 TL = json.load(open(f"{D}/timeline.json")); AT = TL["vo"]; DU = json.load(open(f"{D}/voice/dur.json")); DUR = TL["dur"]; N = int(DUR * SR); END = {k: AT[k] + DU[k] for k in AT}
-T1, I1, T2 = 10.7, 23.3, 28.2; T3 = AT["c5"] + 1.05; X = AT["c6"] + 3.75; SH0 = AT["c7"] + 2.55; SH1 = AT["c8"] - .55     # same beats as blender/film.py
+T1, I1, T2 = 10.7, 23.3, 26.5; T3 = AT["c5"] + 1.05; X = AT["c6"] + 3.75; SH0 = AT["c7"] + 2.55; SH1 = AT["c8"] - .55     # same beats as blender/film.py
 new = lambda: np.zeros((N + SR * 4, 2), np.float32); music, fx, voice, send = new(), new(), new(), new(); mf = lambda m: 440 * 2 ** ((m - 69) / 12); rng = np.random.default_rng(3)
 def put(b, x, t, g=1., p=0.):
     if 0 <= t < DUR: add(b, np.asarray(x, np.float32), t, g, p)
@@ -54,7 +54,7 @@ for i in range(22): both(ping(1900 + 26 * i, 1.) * .5, AT["c3"] + 1.0 + i * .077
 for i, m in enumerate((74, 81)): both(pluck(m), AT["c3"] + 2.6 + i * .12, .2, .1, .8)
 both(swish(1.6, 1800, 420), I1 - 1.55, .22, -.1); both(boom(3., 1.), I1, .5, -.1, .5)
 both(launch(3.2), T2, .36, -.5, .5)
-for i in range(18): both(ping(1500, 1.) * .6, T2 + .75 + i * .045, .06, -.4 + .05 * i, .4)
+for i in range(18): both(ping(1500, 1.) * .6, T2 + .7 + i * .045, .06, -.4 + .05 * i, .4)
 for i in range(3): both(ping(880, 1.) + ping(1108, .7), T2 + 1.45 + i * .3, .15, .2, .5)                         # red ring over the town
 for i in range(4): both(sfx.click(1.2), T3 - .75 + i * .16, .22, -.1)
 both(launch(5.4), T3, .75, 0, .45); both(boom(1.6), T3, .5, 0, .4)
