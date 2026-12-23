@@ -20,8 +20,9 @@ for (const l of LINES) {
 SUBS.forEach((s, i) => { const n = SUBS[i + 1]; s.t1 = Math.min(s.w.at(-1).t1 + .45, n ? n.t0 : DUR, s.end + .4); if (n && n.t0 - s.t1 < .25) s.t1 = n.t0; });
 function subs(t) {
   window.__sub = null; const s = SUBS.find(s => t >= s.t0 && t < s.t1); if (!s) return;
-  g.save(); g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = FONT(900, 78); const sp = 20, rows = [[]]; let rw = 0;
-  for (const w of s.w) { const m = g.measureText(w.s).width; if (rw + m > 800 && rows.at(-1).length) { rows.push([]); rw = 0; } rows.at(-1).push({ ...w, m }); rw += m + sp; }
+  g.save(); g.direction = 'rtl'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = FONT(900, 78); const sp = 20, ws = s.w.map(w => ({ ...w, m: g.measureText(w.s).width })), wid = a => a.reduce((q, w) => q + w.m + sp, -sp);
+  let rows = [ws];                                       // two balanced lines when one is too long
+  if (wid(ws) > 800) { let best = 1e9; for (let i = 1; i < ws.length; i++) { const m = Math.max(wid(ws.slice(0, i)), wid(ws.slice(i))); if (m < best) { best = m; rows = [ws.slice(0, i), ws.slice(i)]; } } }
   const y0 = 330 - (rows.length - 1) * 48, k = eo(seg(t, s.t0, s.t0 + .16)); g.globalAlpha = k * (1 - seg(t, s.t1 - .06, s.t1) * .0); g.translate(0, (1 - k) * 18);
   g.lineJoin = 'round'; const hot = s.who === 'CUBE' ? '#ff9a3d' : '#ffd23f';
   rows.forEach((r, i) => {
@@ -38,14 +39,14 @@ function subs(t) {
 // ───── labels: a dot on the object, a thin line and a glass pill ─────
 const LAB = [
   ['מכ״ם', 'radar', AT.c2 + 1.0, AT.c3 - .15, -150, -330], ['רקטה', 'r1', AT.c2 + 2.2, AT.c3 - .15, 190, -90],
-  ['המחשב', 'cabin', AT.c3 + 1.5, AT.g2 - .3, -20, -330], ['נקודת הנפילה', 'field', AT.c3 + 2.5, AT.g2 - .3, 190, -360],
+  ['המחשב', 'cabin', AT.c3 + 1.5, AT.g2 - .3, -120, 300], ['נקודת הנפילה', 'field', AT.c3 + 2.5, AT.g2 - .3, 190, -360],
   ['שטח פתוח', 'field', AT.c4 + .1, AT.c4 + 2.4, 200, 260], ['לא משגרים', 'launcher', AT.c4 + 3.1, 26.2, 190, -230],
   ['העיר', 'town', 27.9, AT.g3 - .15, 0, -300], ['מיירט ״תמיר״', 'tam', AT.c5 + 2.3, AT.g4 - .25, 200, 150],
   ['חיישן קרבה', 'tam', AT.c6 + 1.9, AT.c6 + 3.65, -230, 210], ['מרחב מוגן', 'shelter', AT.c7 + 3.0, AT.c8 - .7, 0, -150],
 ];
 function labels(t, m) {
   for (const [s, key, a, b, dx, dy] of LAB) {
-    if (t < a || t >= b) continue; const k = eo(seg(t, a, a + .3)) * (1 - seg(t, b - .15, b)), [ux, uy] = m.L[key], ax = ux * W, ay = uy * H; if (ax < -40 || ax > W + 40) continue;
+    if (t < a || t >= b) continue; const k = eo(seg(t, a, a + .3)) * (1 - seg(t, b - .15, b)), [ux, uy] = m.L[key], ax = ux * W, ay = uy * H + (key === 'cabin' ? 42 : 0); if (ax < -40 || ax > W + 40) continue;
     g.save(); g.globalAlpha = k; g.font = FONT(800, 46); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s).width + 56, x = clamp(ax + dx, 120 + w / 2, 960 - w / 2), y = clamp(ay + dy, 500, 1500);
     if (key !== 'shelter') { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x, y + (dy < 0 ? 38 : -38)); g.lineTo(x + (ax - x) * k, y + (ay - y) * k); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ax, ay, 8 * k, 0, 7); g.fill(); }
     g.shadowColor = 'rgba(8,6,30,.45)'; g.shadowBlur = 24; g.shadowOffsetY = 6; g.fillStyle = 'rgba(255,255,255,.96)'; g.beginPath(); g.roundRect(x - w / 2, y - 38, w, 76, 38); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = '#1c1a45'; g.fillText(s, x, y + 3); g.restore();

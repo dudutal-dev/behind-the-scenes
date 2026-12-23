@@ -232,7 +232,7 @@ def meta(t):
 def frame(t, path, render=True):
     sh = SH0 <= t < SH1; shel.location = (0, -3.35, 0)
     for o in shel.children_recursive: o.hide_render = not sh
-    shelL.data.energy = 30 if sh else 0; pose_actors(t, sh); effects(t); set_cam(t); near = cam.data.lens / cam.data.dof.focus_distance
+    bpy.data.objects['tufts_in'].hide_render = sh; shelL.data.energy = 30 if sh else 0; pose_actors(t, sh); effects(t); set_cam(t); near = cam.data.lens / cam.data.dof.focus_distance
     fill.data.energy = 330 if not sh else 45; rim.data.energy = 150 if not sh else 0; key.data.energy = 620 if not sh else 170
     alone = CUTS[1] <= t < CUTS[2] or CUTS[4] <= t < CUTS[7] or CUTS[8] <= t < CUTS[9] or CUTS[10] <= t < CUTS[11]
     for a_ in (guy, cube): a_.root.location.z -= 30 if alone else 0
