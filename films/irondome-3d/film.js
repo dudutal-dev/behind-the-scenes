@@ -9,10 +9,10 @@ const FONT = (w, s) => `${w} ${s}px Heebo`;
 // ───── subtitles: short phrases, broken at punctuation or after four words ─────
 const SUBS = [];
 for (const l of LINES) {
-  const tok = l.text.split(/\s+/), w = await J(`voice/${l.id}.words.json`); let cur = [];
+  const tok = l.text.split(/\s+/), w = await J(`voice/${l.id}.words.json`); at = x => (x - w[0].t0) / (l.who === 'CUBE' ? 1.08 : 1); let cur = [];      // take time → film time (lead trimmed, tempo of _kit/tts.py)
   const push = () => { if (cur.length) SUBS.push({ who: l.who, w: cur, t0: cur[0].t0 - .06, t1: 0, end: END[l.id] }); cur = []; };
   tok.forEach((s, i) => {
-    cur.push({ s, t0: AT[l.id] + w[i].t0, t1: AT[l.id] + w[i].t1 }); const left = tok.length - i - 1;
+    cur.push({ s, t0: AT[l.id] + at(w[i].t0), t1: AT[l.id] + at(w[i].t1) }); const left = tok.length - i - 1;
     if (/[.?!]$/.test(s) || (/,$/.test(s) && cur.length > 1) || (cur.length >= 4 && left > 1 && !/[.,?!]$/.test(tok[i + 1] || ''))) push();
   });
   push();

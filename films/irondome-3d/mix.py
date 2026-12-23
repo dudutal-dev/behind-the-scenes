@@ -6,7 +6,7 @@ D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, "/root/lemo-o
 import sfx
 from sfx import SR, t_, env_exp, bp, lp, hp, noise, norm, add
 TL = json.load(open(f"{D}/timeline.json")); AT = TL["vo"]; DU = json.load(open(f"{D}/voice/dur.json")); DUR = TL["dur"]; N = int(DUR * SR); END = {k: AT[k] + DU[k] for k in AT}
-T1, I1, T2 = 10.7, 23.3, 26.5; T3 = AT["c5"] + 1.05; X = AT["c6"] + 3.75; SH0 = AT["c7"] + 2.55; SH1 = AT["c8"] - .55     # same beats as blender/film.py
+T1, I1, T2 = AT["c2"] - 1.157, AT["c4"] + 1.276, AT["g3"] - 2.52; T3 = AT["c5"] + 1.05; X = AT["c6"] + 3.75; SH0 = AT["c7"] + 2.85; SH1 = AT["c8"] - .55     # same beats as blender/film.py
 new = lambda: np.zeros((N + SR * 4, 2), np.float32); music, fx, voice, send = new(), new(), new(), new(); mf = lambda m: 440 * 2 ** ((m - 69) / 12); rng = np.random.default_rng(3)
 def put(b, x, t, g=1., p=0.):
     if 0 <= t < DUR: add(b, np.asarray(x, np.float32), t, g, p)
@@ -48,7 +48,7 @@ def swish(d, f0, f1, v=1.):
     tt = t_(d); w = noise(d)[:len(tt)]; u = tt / d; lo = bp(w, f0, f0 * 2.2); hi = bp(w, f1, f1 * 2.2); return norm((lo * (1 - u) + hi * u) * np.sin(np.pi * u) ** 1.5) * v
 def both(x, t, g=1., p=0., rev=.3): put(fx, x, t, g, p); put(send, x, t, g * rev, p)
 both(launch(2.0), 0, .10, -.2); both(boom(3.2), .75, .55, .3, .6)                             # the opening interception, far away
-both(swish(1.7, 200, 900), 9.05, .10); both(launch(3.8), T1, .42, -.45, .5); both(boom(1.2), T1, .16, -.4)
+both(swish(1.7, 200, 900), T1 - 1.65, .10); both(launch(3.8), T1, .42, -.45, .5); both(boom(1.2), T1, .16, -.4)
 for i in range(6): both(ping(), AT["c2"] + .35 + i * .72, .10, -.35, .8)
 for i in range(22): both(ping(1900 + 26 * i, 1.) * .5, AT["c3"] + 1.0 + i * .077, .05, -.4 + .035 * i, .4)       # the predicted path, bead by bead
 for i, m in enumerate((74, 81)): both(pluck(m), AT["c3"] + 2.6 + i * .12, .2, .1, .8)

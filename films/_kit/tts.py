@@ -1,5 +1,5 @@
-"""Dialogue with ElevenLabs (eleven_v3, Hebrew), one voice per character; the cube is pitched up.
-usage: tts.py <film dir> [id ...]   Writes <id>.mp3 (raw, for the speech check), <id>.wav (48 kHz, processed) and lips.json."""
+"""Dialogue with ElevenLabs (eleven_v4, Hebrew: the model both voices are verified for; vowel marks only on words that can be misread), one voice per character; the cube is pitched up.
+usage: tts.py <film dir> [id ...] [--post]  (--post: keep the mp3 takes, redo only the processing)   Writes <id>.mp3 (raw, for the speech check), <id>.wav (48 kHz, processed) and lips.json."""
 import json, sys, os, base64, subprocess, urllib.request
 import numpy as np, soundfile as sf
 VOICES = {"GUY": "PBHwEnXdzx0yfhIO2UCH", "CUBE": "s0T0DT6EAPeX57MQpn3I"}
@@ -8,19 +8,19 @@ TEMPO = {"GUY": 1.0, "CUBE": 1.08}   # user: the cube spoke a little slowly
 # Delivery: the cube explains like a warm teacher; the guy asks real questions and plays his lines for laughs.
 # A line can set its own "tone" (a v3 audio tag text) to override this; its own [tags] in "say" are kept after it.
 TONE = {"CUBE": "like a warm, lively teacher, clear and confident, at a brisk natural pace", "GUY_Q": "genuinely curious, asking a real question", "GUY": "playful, funny, comically overconfident"}
-STAB = {"GUY": 0.0, "CUBE": 0.5}
+STAB = {"GUY": 0.5, "CUBE": 0.5}
 def tone(l):
     if "tone" in l: return l["tone"]
     if l["who"] == "CUBE": return TONE["CUBE"]
     return TONE["GUY_Q"] if "?" in l["text"] else TONE["GUY"]
-D = sys.argv[1]; lines = json.load(open(f"{D}/lines.json")); out = f"{D}/voice"; os.makedirs(out, exist_ok=True); only = set(sys.argv[2:])
+D = sys.argv[1]; lines = json.load(open(f"{D}/lines.json")); out = f"{D}/voice"; os.makedirs(out, exist_ok=True); POST = "--post" in sys.argv; only = set(sys.argv[2:]) - {"--post"}
 for l in lines:
     if only and l["id"] not in only: continue
     tn = tone(l); txt = l.get("say") or l["text"]
-    body = {"text": (f"[{tn}] " if tn else "") + txt, "model_id": "eleven_v3", "language_code": "he", "voice_settings": {"stability": STAB[l["who"]], "similarity_boost": 0.8}}
+    body = {"text": (f"[{tn}] " if tn else "") + txt, "model_id": "eleven_v4", "language_code": "he", "voice_settings": {"stability": STAB[l["who"]], "similarity_boost": 0.8}}
     h = {"Content-Type": "application/json", "xi-api-key": os.environ.get("XI_API_KEY", "dummy")}
     req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICES[l['who']]}?output_format=mp3_44100_128", data=json.dumps(body).encode(), headers=h, method="POST")
-    open(f"{out}/{l['id']}.mp3", "wb").write(urllib.request.urlopen(req, timeout=120).read())
+    if not POST: open(f"{out}/{l['id']}.mp3", "wb").write(urllib.request.urlopen(req, timeout=120).read())
     k = PITCH[l["who"]]
     tp = TEMPO[l["who"]]
     af = f"asetrate=44100*{k},aresample=48000,atempo={tp/k:.5f}," if k != 1 else (f"aresample=48000,atempo={tp:.5f}," if tp != 1 else "aresample=48000,")

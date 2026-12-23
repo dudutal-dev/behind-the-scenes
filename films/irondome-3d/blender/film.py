@@ -19,9 +19,9 @@ def lip(who, t, key='o'):
 def talk(who, t): return max([0.] + [min(seg(t, AT[k] - .1, AT[k] + .2), 1 - seg(t, END[k] - .15, END[k] + .25)) for k in AT if WHO[k] == who])
 
 # ───────── story beats ─────────
-T1, I1 = 10.7, 23.3                                    # rocket 1: launch, lands in the field
-T2 = 26.5; T3 = AT['c5'] + 1.05; X = AT['c6'] + 3.75    # rocket 2: launch; interceptor launch; detonation beside it
-SH0 = AT['c7'] + 2.55; SH1 = AT['c8'] - .55              # inside the shelter
+T1, I1 = AT['c2'] - 1.157, AT['c4'] + 1.276; Z = T1 - 10.7                                    # rocket 1: launch, lands in the field
+T2 = AT['g3'] - 2.52; T3 = AT['c5'] + 1.05; X = AT['c6'] + 3.75    # rocket 2: launch; interceptor launch; detonation beside it
+SH0 = AT['c7'] + 2.85; SH1 = AT['c8'] - .55              # inside the shelter
 PRED1 = AT['c3'] + 1.0; PRED2 = T2 + .7
 def arc(a, b, h, u): p = a.lerp(b, u); p.z += 4 * h * u * (1 - u); return p
 G = lambda v, dz=0.: Vector((v.x, v.y, ground_z(v.x, v.y) + dz))
@@ -62,7 +62,7 @@ def K(t, hands, **k): return (t, hands, {**BASE, **k})
 W = math.radians
 # yaw > 0 turns the figure to its left (screen right). head = (yaw, pitch[+ = down], roll)
 GK = [K(-1, 'hips', yaw=.12, smile=.8, brow=.4, head=(.05, -.05, .04)), K(.35, 'show', yaw=.15, smile=.8, brow=.6, head=(0, -.05, -.05)), K(2.75, 'both', yaw=.1, smile=.9, brow=.9, head=(.1, -.06, .06)),
-  K(AT['c1'] - .1, 'hips', yaw=.35, head=(.35, .16, .05), look=(.5, -.4), smile=.3), K(AT['c1'] + 1.5, 'rest', yaw=.4, head=(.35, .16, .1), look=(.5, -.4), smile=-.1, brow=.7), K(9.2, 'rest', yaw=2.7, head=(.15, -.2, 0), brow=.6),
+  K(AT['c1'] - .1, 'hips', yaw=.35, head=(.35, .16, .05), look=(.5, -.4), smile=.3), K(AT['c1'] + 1.5, 'rest', yaw=.4, head=(.35, .16, .1), look=(.5, -.4), smile=-.1, brow=.7), K(9.2 + Z, 'rest', yaw=2.7, head=(.15, -.2, 0), brow=.6),
   K(AT['g2'] - .35, 'back', yaw=.25, head=(.3, 0, .08), look=(.3, .05), smile=.05, brow=.8), K(END['g2'] + .1, 'rest', yaw=2.5, head=(0, -.1, 0)),
   K(AT['g3'] - .3, 'head', yaw=.1, head=(.12, -.08, .05), look=(.2, .35), smile=-.6, brow=1.3, bang=-.6, lean=-.05, lidb=-.08), K(AT['c5'] + .2, 'rest', yaw=2.7, head=(0, -.25, 0)),
   K(AT['g4'] - .35, 'up', yaw=.3, head=(.28, -.12, .06), look=(.5, -.1), smile=.05, brow=.9), K(AT['c6'] - .1, 'rest', yaw=2.7, head=(0, -.4, 0)),
@@ -199,7 +199,7 @@ def follow(t):
 def close(t):
     a, b = tam(min(t, X)), arc2(u2(min(t, X))); m = a.lerp(b, .5); s = (a - b).length; w = clamp(s * 1.75 + .55, 1.5, 4.6); pull = eio(seg(t, X + .05, X + 2.2)); return (m + V((.9, -7.5, -1.7)) + V((0, -2.2, -.3)) * pull, m + V((0, 0, .28 - .5 * pull)), lerp(w, 4.4, pull), 1.0)
 SHOTS = [(0, lambda t: mv(t, 0, 4.5, (V((.9, -10.4, 1.25)), V((.05, -2.8, 1.42)), 2.95, .55), (V((.55, -9.9, 1.3)), V((.05, -2.8, 1.3)), 2.5, .55))),
-  (AT['c1'] - .1, lambda t: mv(t, 9.0, 10.75, mv(t, 4.4, 9., (V((-.9, -9.7, 1.35)), V((.05, -2.8, 1.2)), 2.4, .55), (V((-.75, -9.5, 1.4)), V((.05, -2.8, 1.19)), 2.36, .55)), WIDE)),
+  (AT['c1'] - .1, lambda t: mv(t, 9.0 + Z, 10.75 + Z, mv(t, AT['c1'] - .157, 9. + Z, (V((-.9, -9.7, 1.35)), V((.05, -2.8, 1.2)), 2.4, .55), (V((-.75, -9.5, 1.4)), V((.05, -2.8, 1.19)), 2.36, .55)), WIDE)),
   (AT['c2'] + .15, lambda t: mv(t, AT['c2'], AT['c3'], (V((-1.25, -3.9, .62)), V((-2.95, .3, 1.75)), 3.5, 1.1), (V((-1.0, -4.3, .7)), V((-2.75, .4, 2.0)), 4.1, 1.1))),
   (AT['c3'] - .1, lambda t: mv(t, AT['c3'], AT['g2'], WIDE, (V((-1.0, -14.6, 7.4)), V((-.55, .4, 2.0)), 8.9, 1.4))),
   (AT['g2'] - .2, lambda t: mv(t, AT['g2'], AT['c4'], (V((1.0, -9.6, 1.4)), V((.05, -2.8, 1.2)), 2.42, .55), (V((.9, -9.4, 1.4)), V((.05, -2.8, 1.19)), 2.36, .55))),
