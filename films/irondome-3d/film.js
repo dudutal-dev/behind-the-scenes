@@ -9,7 +9,7 @@ const FONT = (w, s) => `${w} ${s}px Heebo`;
 // ───── subtitles: short phrases, broken at punctuation or after four words ─────
 const SUBS = [];
 for (const l of LINES) {
-  const tok = l.text.split(/\s+/), w = await J(`voice/${l.id}.words.json`); at = x => (x - w[0].t0) / (l.who === 'CUBE' ? 1.08 : 1); let cur = [];      // take time → film time (lead trimmed, tempo of _kit/tts.py)
+  const tok = l.text.split(/\s+/), w = await J(`voice/${l.id}.words.json`); const at = x => (x - w[0].t0) / (l.who === 'CUBE' ? 1.08 : 1); let cur = [];      // take time → film time (lead trimmed, tempo of _kit/tts.py)
   const push = () => { if (cur.length) SUBS.push({ who: l.who, w: cur, t0: cur[0].t0 - .06, t1: 0, end: END[l.id] }); cur = []; };
   tok.forEach((s, i) => {
     cur.push({ s, t0: AT[l.id] + at(w[i].t0), t1: AT[l.id] + at(w[i].t1) }); const left = tok.length - i - 1;
@@ -40,8 +40,8 @@ function subs(t) {
 const LAB = [
   ['מכ״ם', 'radar', AT.c2 + 1.0, AT.c3 - .15, -150, -330], ['רקטה', 'r1', AT.c2 + 2.2, AT.c3 - .15, 190, -90],
   ['המחשב', 'cabin', AT.c3 + 1.5, AT.g2 - .3, -120, 300], ['נקודת הנפילה', 'field', AT.c3 + 2.5, AT.g2 - .3, 190, -360],
-  ['שטח פתוח', 'field', AT.c4 + .1, AT.c4 + 2.4, 200, 260], ['לא משגרים', 'launcher', AT.c4 + 3.1, 26.2, 190, -230],
-  ['העיר', 'town', 27.9, AT.g3 - .15, 0, -300], ['מיירט ״תמיר״', 'tam', AT.c5 + 2.3, AT.g4 - .25, 200, 150],
+  ['שטח פתוח', 'field', AT.c4 + .1, AT.c4 + 2.4, 200, 260], ['לא משגרים', 'launcher', AT.c4 + 2.5, AT.g3 - 2.72, 190, -230],
+  ['העיר', 'town', AT.g3 - 1.3, AT.g3 - .15, 0, -300], ['מיירט ״תמיר״', 'tam', AT.c5 + 2.3, AT.g4 - .25, 200, 150],
   ['חיישן קרבה', 'tam', AT.c6 + 1.9, AT.c6 + 3.65, -230, 210], ['מרחב מוגן', 'shelter', AT.c7 + 3.0, AT.c8 - .7, 0, -150],
 ];
 function labels(t, m) {
